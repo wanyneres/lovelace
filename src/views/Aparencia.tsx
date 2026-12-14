@@ -133,6 +133,7 @@ export default function Aparencia() {
             </button>
           ))}
         </div>
+        <label className="vol sub">Tamanho do texto: {look.fontSize}%<input type="range" min={80} max={150} step={5} value={look.fontSize} aria-label="Tamanho do texto" onChange={(e) => set("fontSize", Number(e.target.value))} /></label>
         <p className="sample">Revisar o resumo da aula · 25 min. O rápido jabuti pulou sobre o cão preguiçoso.</p>
       </section>
 

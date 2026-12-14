@@ -4,6 +4,7 @@ import type { Look, WidgetCfg, WidgetId, Workspace } from "./types";
 export const DEFAULT_LOOK: Look = {
   theme: "auto",
   font: "Geist",
+  fontSize: 100,
   palette: null,
   wallpaper: { kind: "none", value: "", dim: 0.6, blur: 0 },
   icons: "pontos",

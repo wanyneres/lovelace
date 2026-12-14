@@ -67,6 +67,7 @@ assert.equal(old.workspaces.length, 1);
 assert.deepEqual([old.workspaces[0].look.theme, old.workspaces[0].look.font, old.activeWorkspace], ["dark", "Lora", old.workspaces[0].id]);
 assert.deepEqual(old.workspaces[0].widgets, DEFAULT_WIDGETS);
 assert.deepEqual(migrateWorkspaces({}).workspaces[0].look, DEFAULT_LOOK);
+assert.equal(migrateWorkspaces({ workspaces: [{ id: "w", name: "x", emoji: "x", look: { theme: "dark" }, widgets: [] }], activeWorkspace: "w" } as never).workspaces[0].look.fontSize, 100); // salvo antes do tamanho do texto ganha 100%
 const partial = migrateWorkspaces({ workspaces: [{ id: "x", name: "N", emoji: "🌙", look: { theme: "light" } as never, widgets: [{ id: "hoje" }, { id: "lixo" as never }, { id: "hoje" }] }], activeWorkspace: "nao-existe" });
 assert.equal(partial.activeWorkspace, "x");
 assert.equal(partial.workspaces[0].look.wallpaper.dim, DEFAULT_LOOK.wallpaper.dim); // campos novos completados

@@ -26,7 +26,7 @@ Aplicativo de estudos inspirado no Notion, com visual *soft pastel*. Feito com *
 - **⚡ Just Start**: transforma uma tarefa intimidante num primeiro passo de 2 a 5 minutos. Escolha uma tarefa (a mais urgente vem sugerida, ou clique no ⚡ do card no Kanban), escolha ou escreva o primeiro passo e rode o timer. "Travei" troca por um passo ainda menor; ao terminar dá para continuar (+5 min), mudar de passo ou concluir a tarefa. Começar move o card para "Estudando" e o tempo (a partir de 20 s) entra no registro de estudo do Painel. Os passos vêm de regras por palavra-chave (exercício, ler, resumo, revisar, escrever, código…), sem IA.
 - **Segundo cérebro**: grafo interativo com matérias, páginas e tags. Ligações: matéria–página, página–tag (tags usadas em 2+ páginas viram pontes entre matérias) e links `[[página]]` do editor. Arraste nós, dê zoom (roda ou pinça), busque, filtre por matéria, clique num nó para ver as conexões e abrir a página.
 - **Painel** (tela inicial): foco do momento e recomendações calculadas por regras (provas próximas, tarefas atrasadas ou que vencem hoje, matérias paradas, janela livre na grade, meta semanal), próximas provas com progresso, aulas de hoje, gráfico de estudo da semana com meta e sequência de dias. Cards do Kanban aceitam prazo; o estudo é registrado em "+ Registrar estudo".
-- **Aparência**: tema Claro / Escuro / Automático e 6 fontes (empacotadas no app, funcionam offline).
+- **Aparência**: tema Claro / Escuro / Automático e 6 fontes (empacotadas no app, funcionam offline) e tamanho do texto de 80% a 150%.
 - Layout responsivo: barra lateral no desktop, barra de abas embaixo no celular.
 
 ## Como rodar

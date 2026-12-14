@@ -87,6 +87,8 @@ export type SoundKind = "chuva" | "ondas" | "vento" | "marrom" | "branco";
 export type Look = {
   theme: "light" | "dark" | "auto";
   font: FontKey;
+  /** Tamanho do texto em %, 80–150 (100 = padrão). */
+  fontSize: number;
   /** null = paleta pastel padrão; senão 1 a 8 cores (#rrggbb) das quais o tema é derivado. */
   palette: { name: string; colors: string[] } | null;
   /** value: gradiente CSS, cor #rrggbb ou imagem (data URL). dim: 0–0.9 (véu da cor de fundo); blur: px. */

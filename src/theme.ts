@@ -66,6 +66,11 @@ export function useLookEffect(look: Look) {
   }, [look.font]);
 
   useEffect(() => {
+    // zoom (WebView2/Chromium/WebKit) escala o texto e o layout juntos, já que o CSS inteiro usa px.
+    document.documentElement.style.setProperty("--zoom", String(Math.min(150, Math.max(80, look.fontSize || 100)) / 100));
+  }, [look.fontSize]);
+
+  useEffect(() => {
     const d = document.documentElement.dataset;
     d.icons = look.icons;
     d.round = look.round;
