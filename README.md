@@ -101,3 +101,21 @@ Como funciona: o documento inteiro do app fica numa linha por pessoa, com cópia
 - **App de desktop (Tauri)**: o link do e-mail abre no navegador, não no app instalado. Para recuperar a senha por lá é preciso um endereço web do app (hospedado) em `VITE_AUTH_REDIRECT_URL`.
 
 Limites: sem excluir conta pelo app, e dois aparelhos editando ao mesmo tempo sobrescrevem um ao outro (vale o mais recente).
+
+## Instalador e atualização automática (Windows)
+
+O app desktop se atualiza sozinho: ao abrir, ele procura uma versão nova nas *Releases* do GitHub e mostra "Nova versão X disponível → Atualizar agora". As atualizações são assinadas (a chave pública está em `src-tauri/tauri.conf.json`; a privada fica só com você, em `~/.tauri/lovelace.key`, e **nunca** vai para o git).
+
+**Configuração (uma vez):** no GitHub, em *Settings → Secrets and variables → Actions*, crie:
+- `TAURI_SIGNING_PRIVATE_KEY`: o conteúdo do arquivo `~/.tauri/lovelace.key`;
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: deixe vazio (a chave foi criada sem senha);
+- `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`: os mesmos valores do seu `.env` (sem eles o instalador sai em modo "só neste aparelho").
+
+**Publicar uma versão:** aumente `version` em `src-tauri/tauri.conf.json` e `package.json` (ex.: 0.1.1), faça commit e rode:
+
+```
+git tag v0.1.1
+git push origin main --tags
+```
+
+O GitHub Actions gera o `.exe` e publica a Release (leva uns 10 min). Na primeira vez, baixe o `Lovelace_*_x64-setup.exe` da página de Releases; depois disso, os aparelhos se atualizam sozinhos. O endereço de atualização só funciona sem login se o repositório for **público**.

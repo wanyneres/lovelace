@@ -483,3 +483,6 @@ span.due { width: auto; }
 :root[data-motion="off"] .shooting, :root[data-motion="off"] .splash-sky i { animation: none; }
 :root[data-motion="off"] .shooting.s1 { opacity: 1; top: 12%; left: 70%; transform: rotate(145deg); }
 .sync-line + .sync-line { margin-top: 0; }
+
+/* ===== Aviso de atualização do app ===== */
+.update-banner { position: fixed; right: 16px; bottom: 16px; z-index: 1500; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 16px; background: var(--card); color: var(--ink); box-shadow: 0 8px 28px var(--shadow); font-weight: 700; font-size: 14px; }

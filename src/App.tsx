@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MIN_SPLASH_MS, initAccount, useAccount } from "./account";
 import Splash from "./views/Splash";
 import RefreshButton from "./views/RefreshButton";
+import UpdateBanner from "./views/UpdateBanner";
 import Auth from "./views/Auth";
 import NovaSenha from "./views/NovaSenha";
 import { activeOf, addSubject, switchWorkspace, useStore } from "./store";
@@ -32,6 +33,7 @@ export default function App() {
     <>
       {account.phase === "anon" ? <Auth /> : account.phase === "recovery" ? <NovaSenha /> : <AppShell />}
       {account.refreshing && <Splash />}
+      <UpdateBanner />
     </>
   );
 }
