@@ -1,17 +1,17 @@
 import { addSubject, useStore } from "../store";
-import type { Nav } from "../types";
+import { isKnowledge, type Nav, type Subject } from "../types";
 import { InlineAdd } from "../ui";
 
-/** Lista de matérias (principal caminho de navegação no celular). */
+/** Lista de disciplinas e conhecimentos (principal caminho de navegação no celular). */
 export default function Materias({ nav }: { nav: Nav }) {
   const subjects = useStore((s) => s.subjects);
   const pages = useStore((s) => s.pages);
   const tasks = useStore((s) => s.tasks);
-  return (
-    <div className="stack">
-      <h1>Matérias</h1>
+  const group = (title: string, list: Subject[], label: string, kind: "disciplina" | "conhecimento") => (
+    <section className="stack">
+      <h6>{title}</h6>
       <div className="gallery">
-        {subjects.map((s) => (
+        {list.map((s) => (
           <button key={s.id} className={`gcard c-${s.color}`} onClick={() => nav({ name: "materia", id: s.id, view: "galeria" })}>
             <div className="gcover" style={{ background: "var(--bgc)" }} />
             <div className="gbody">
@@ -23,7 +23,14 @@ export default function Materias({ nav }: { nav: Nav }) {
           </button>
         ))}
       </div>
-      <InlineAdd label="Nova matéria" onAdd={addSubject} className="btn" />
+      <InlineAdd label={label} onAdd={(n) => addSubject(n, kind)} className="btn" />
+    </section>
+  );
+  return (
+    <div className="stack">
+      <h1>Matérias</h1>
+      {group("DISCIPLINAS DA UNIVERSIDADE", subjects.filter((s) => !isKnowledge(s)), "Nova disciplina", "disciplina")}
+      {group("CONHECIMENTOS QUE QUERO ADQUIRIR", subjects.filter(isKnowledge), "Novo conhecimento", "conhecimento")}
     </div>
   );
 }

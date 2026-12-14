@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { addPage, removeSubject, useStore } from "../store";
-import type { Nav } from "../types";
+import { addPage, removeSubject, setSubjectKind, useStore } from "../store";
+import { isKnowledge, type Nav } from "../types";
 import { ConfirmButton, IconView, coverStyle } from "../ui";
 import Kanban from "./Kanban";
 
@@ -19,8 +19,11 @@ export default function Materia({ id, view, nav }: { id: string; view: "galeria"
         <div>
           <h1>{subject.name}</h1>
           <p className="sub">
-            {pages.length} páginas · {open} tarefas abertas
+            {isKnowledge(subject) ? "Conhecimento" : "Disciplina"} · {pages.length} páginas · {open} tarefas abertas
           </p>
+          <button className="chip" onClick={() => setSubjectKind(id, isKnowledge(subject) ? "disciplina" : "conhecimento")}>
+            ⇄ Mover para {isKnowledge(subject) ? "Disciplinas" : "Conhecimentos"}
+          </button>
         </div>
         <ConfirmButton
           label="Excluir matéria"

@@ -1,7 +1,9 @@
 export type ColorKey = "lilac" | "peach" | "mint" | "sky" | "butter" | "rose";
 export const COLORS: ColorKey[] = ["lilac", "peach", "mint", "sky", "butter", "rose"];
 
-export type Subject = { id: string; name: string; color: ColorKey };
+/** kind: "disciplina" (da universidade, com provas e notas) ou "conhecimento" (algo que você quer aprender por conta própria). Sem kind = disciplina. */
+export type Subject = { id: string; name: string; color: ColorKey; kind?: "disciplina" | "conhecimento" };
+export const isKnowledge = (s: Subject) => s.kind === "conhecimento";
 
 /** Ícone da página: emoji ou imagem enviada (data URL). */
 export type Icon = { kind: "emoji" | "image"; value: string };
@@ -59,6 +61,16 @@ export type ClassBlock = {
   room: string;
 };
 
+/**
+ * Conceito. at: quando foi criado (define a ordem no céu). dark: conceito que você precisa e ainda não aprendeu (lacuna);
+ * learnedAt: quando acendeu. needs: ids dos pré-requisitos. conf: confiança (1 difícil, 2 ok, 3 dominado). reviewedAt: última revisão.
+ * src: origem automática (ex.: "sql:c3"), para não ganhar a mesma estrela duas vezes.
+ */
+export type Star = { id: string; name: string; subjectId: string | null; at: number; src?: string; dark?: boolean; learnedAt?: number; needs?: string[]; conf?: 1 | 2 | 3; reviewedAt?: number };
+
+/** Disciplina na calculadora de IRA (UnB). free: módulo livre (fora da MP). planned: ainda não cursada, só simulação. */
+export type IraCourse = { id: string; name: string; mention: "SS" | "MS" | "MM" | "MI" | "II" | "SR"; credits: number; semester: number; free?: boolean; planned?: boolean };
+
 export type FontKey = "Geist" | "Nunito" | "Quicksand" | "Poppins" | "Lora" | "Atkinson" | "Caveat";
 /** weeklyGoal: meta de estudo por semana, em minutos. */
 export type Prefs = { weeklyGoal: number };
@@ -98,6 +110,8 @@ export type State = {
   plan: PlanItem[];
   prefs: Prefs;
   exercises: Exercise[];
+  stars: Star[];
+  iraCourses: IraCourse[];
   workspaces: Workspace[];
   activeWorkspace: string;
 };
@@ -112,5 +126,9 @@ export type Route =
   | { name: "pagina"; id: string }
   | { name: "grade" }
   | { name: "wrapped" }
+  | { name: "sql" }
+  | { name: "constelacao" }
+  | { name: "lacunas" }
+  | { name: "ira" }
   | { name: "aparencia" };
 export type Nav = (r: Route) => void;

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { isoDay } from "./insights";
 import { migrateWorkspaces } from "./looks";
-import { COLORS, type ClassBlock, type Exam, type Exercise, type Look, type Page, type PlanItem, type Prefs, type Semester, type State, type Status, type Task, type WidgetCfg, type Workspace } from "./types";
+import { COLORS, type ClassBlock, type Exam, type Exercise, type IraCourse, type Look, type Page, type PlanItem, type Prefs, type Semester, type Star, type State, type Status, type Task, type WidgetCfg, type Workspace } from "./types";
 
 // shortcut: persistência em localStorage (≈5 MB), upgrade para SQLite/arquivos quando passar disso.
 const KEY = "estudo:v1";
@@ -22,6 +22,7 @@ function seed(): State {
       { id: "s2", name: "História", color: "peach" },
       { id: "s3", name: "Inglês", color: "rose" },
       { id: "s4", name: "Programação", color: "sky" },
+      { id: "s5", name: "Git e GitHub", color: "mint", kind: "conhecimento" },
     ],
     pages: [
       { id: "p1", subjectId: "s1", title: "Funções do 2º grau", tag: "Aula", icon: { kind: "emoji", value: "📐" }, cover: { kind: "color", value: "lilac" }, content: "<h2>O que é</h2><p>Escreva suas anotações aqui.</p>", updatedAt: now },
@@ -49,6 +50,8 @@ function seed(): State {
     semester: { name: "Semestre atual", start: inDays(-35), end: inDays(84), passGrade: 6 },
     plan: [],
     exercises: [],
+    stars: [],
+    iraCourses: [],
     prefs: { weeklyGoal: 600 },
     ...migrateWorkspaces({}),
   };
@@ -126,8 +129,10 @@ export function useStore<T>(sel: (s: State) => T): T {
 }
 
 // ---------- ações ----------
-export const addSubject = (name: string) =>
-  set((s) => ({ ...s, subjects: [...s.subjects, { id: uid(), name, color: COLORS[s.subjects.length % COLORS.length] }] }));
+export const addSubject = (name: string, kind: "disciplina" | "conhecimento" = "disciplina") =>
+  set((s) => ({ ...s, subjects: [...s.subjects, { id: uid(), name, color: COLORS[s.subjects.length % COLORS.length], kind }] }));
+/** Move a matéria entre Disciplinas e Conhecimentos (nada do conteúdo muda). */
+export const setSubjectKind = (id: string, kind: "disciplina" | "conhecimento") => set((s) => ({ ...s, subjects: s.subjects.map((x) => (x.id === id ? { ...x, kind } : x)) }));
 
 export const removeSubject = (id: string) =>
   set((s) => ({
@@ -139,6 +144,7 @@ export const removeSubject = (id: string) =>
     exams: s.exams.filter((x) => x.subjectId !== id),
     logs: s.logs.filter((x) => x.subjectId !== id),
     exercises: s.exercises.filter((x) => x.subjectId !== id),
+    stars: s.stars.map((x) => (x.subjectId === id ? { ...x, subjectId: null } : x)), // a estrela fica, no céu aberto
     plan: s.plan.filter((x) => x.subjectId !== id),
   }));
 
@@ -219,6 +225,50 @@ export const addExercises = (subjectId: string | null, date: string, done: numbe
   set((s) => ({ ...s, exercises: [...s.exercises, { id: uid(), subjectId, date, done: n, correct: ok } satisfies Exercise] }));
 };
 export const removeExercise = (id: string) => set((s) => ({ ...s, exercises: s.exercises.filter((e) => e.id !== id) }));
+
+/** Acende uma estrela. Devolve o id, ou null se o nome é vazio ou a origem automática já tem estrela. */
+export function addStar(name: string, subjectId: string | null, src?: string, dark?: boolean): string | null {
+  const n = name.trim().slice(0, 80);
+  if (!n || (src && state.stars.some((x) => x.src === src))) return null;
+  const id = uid();
+  set((s) => ({ ...s, stars: [...s.stars, { id, name: n, subjectId, at: Date.now(), ...(src ? { src } : {}), ...(dark ? { dark: true } : {}) }] }));
+  return id;
+}
+export const removeStar = (id: string) =>
+  set((s) => ({ ...s, stars: s.stars.filter((x) => x.id !== id).map((x) => (x.needs?.includes(id) ? { ...x, needs: x.needs.filter((n) => n !== id) } : x)) }));
+const patchStar = (id: string, p: Partial<Star>) => set((s) => ({ ...s, stars: s.stars.map((x) => (x.id === id ? { ...x, ...p } : x)) }));
+/** A lacuna foi aprendida: a estrela apagada acende. */
+export const learnStar = (id: string) => patchStar(id, { dark: false, learnedAt: Date.now() });
+/** Revisão feita: zera a contagem de dias e guarda como foi (1 difícil, 3 dominado). */
+export const reviewStar = (id: string, conf: 1 | 2 | 3) => patchStar(id, { conf, reviewedAt: Date.now() });
+/** "Para entender `id`, preciso de `text`": liga a uma estrela de mesmo nome ou cria uma estrela apagada na mesma matéria. */
+export function addPrereq(id: string, text: string): boolean {
+  const n = text.trim().slice(0, 80);
+  const me = state.stars.find((x) => x.id === id);
+  if (!me || !n || n.toLowerCase() === me.name.trim().toLowerCase()) return false;
+  const hit = state.stars.find((x) => x.id !== id && x.name.trim().toLowerCase() === n.toLowerCase());
+  if (hit?.needs?.includes(id)) return false; // evita o par A↔B; ciclos maiores o diagnóstico tolera
+  if (hit && me.needs?.includes(hit.id)) return false;
+  const need = hit?.id ?? uid();
+  set((s) => ({
+    ...s,
+    stars: [
+      ...s.stars.map((x) => (x.id === id ? { ...x, needs: [...(x.needs ?? []), need] } : x)),
+      ...(hit ? [] : [{ id: need, name: n, subjectId: me.subjectId, at: Date.now(), dark: true } satisfies Star]),
+    ],
+  }));
+  return true;
+}
+export const removePrereq = (id: string, need: string) =>
+  set((s) => ({ ...s, stars: s.stars.map((x) => (x.id === id ? { ...x, needs: (x.needs ?? []).filter((n) => n !== need) } : x)) }));
+
+// ---------- calculadora de IRA ----------
+const clampInt = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.floor(n) || min));
+const cleanIra = (c: Omit<IraCourse, "id">): Omit<IraCourse, "id"> => ({ ...c, name: c.name.trim().slice(0, 80), credits: clampInt(c.credits, 1, 99), semester: clampInt(c.semester, 1, 99) });
+export const addIraCourse = (c: Omit<IraCourse, "id">) => set((s) => ({ ...s, iraCourses: [...s.iraCourses, { ...cleanIra(c), id: uid() }] }));
+export const updateIraCourse = (id: string, p: Partial<Omit<IraCourse, "id">>) =>
+  set((s) => ({ ...s, iraCourses: s.iraCourses.map((x) => (x.id === id ? { id, ...cleanIra({ ...x, ...p }) } : x)) }));
+export const removeIraCourse = (id: string) => set((s) => ({ ...s, iraCourses: s.iraCourses.filter((x) => x.id !== id) }));
 
 export const addClass = (b: Omit<ClassBlock, "id">) => set((s) => ({ ...s, classes: [...s.classes, { ...b, id: uid() }] }));
 export const removeClass = (id: string) => set((s) => ({ ...s, classes: s.classes.filter((c) => c.id !== id) }));

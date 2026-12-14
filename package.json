@@ -1,14 +1,14 @@
 {
   "name": "lovelace",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test": "node tests/insights.test.ts && node tests/graph.test.ts && node tests/juststart.test.ts && node tests/planner.test.ts && node tests/theme.test.ts && node tests/wrapped.test.ts && node tests/sync.test.ts && node tests/identity.test.ts && node tests/phrases.test.ts"
+    "test": "node tests/insights.test.ts && node tests/graph.test.ts && node tests/juststart.test.ts && node tests/planner.test.ts && node tests/theme.test.ts && node tests/wrapped.test.ts && node tests/sync.test.ts && node tests/identity.test.ts && node tests/phrases.test.ts && node tests/sqlplay.test.ts && node tests/constellation.test.ts && node tests/gaps.test.ts && node tests/ira.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -39,12 +39,14 @@
     "katex": "^0.18.10",
     "lowlight": "^3.3.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sql.js": "^1.17.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/sql.js": "^1.16.1",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"

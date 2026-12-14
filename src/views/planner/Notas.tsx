@@ -2,13 +2,14 @@ import { useState } from "react";
 import { isoDay } from "../../insights";
 import { gradeStats, hasGrade, weightOf, type GradeStatus } from "../../planner";
 import { addExam, removeExam, updateExam, useStore } from "../../store";
-import type { Exam } from "../../types";
+import { isKnowledge, type Exam } from "../../types";
 
 const fmt = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 const TONE: Record<GradeStatus, string> = { vazio: "sky", andamento: "butter", garantida: "mint", impossivel: "rose", aprovada: "mint", reprovada: "rose" };
 
 export default function Notas() {
-  const subjects = useStore((s) => s.subjects);
+  const allSubjects = useStore((s) => s.subjects);
+  const subjects = allSubjects.filter((s) => !isKnowledge(s)); // conhecimentos não têm prova nem média
   const exams = useStore((s) => s.exams);
   const pass = useStore((s) => s.semester.passGrade);
   const [f, setF] = useState({ subjectId: "", kind: "prova" as NonNullable<Exam["kind"]>, title: "", date: isoDay(new Date()), weight: 1 });

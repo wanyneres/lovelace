@@ -8,13 +8,17 @@ import NovaSenha from "./views/NovaSenha";
 import { activeOf, addSubject, switchWorkspace, useStore } from "./store";
 import { useLookEffect, wallpaperCss } from "./theme";
 import { playAmbient, stopAmbient } from "./sound";
-import type { Nav, Route } from "./types";
+import { isKnowledge, type Nav, type Route } from "./types";
 import { InlineAdd } from "./ui";
 import Aparencia from "./views/Aparencia";
 import Grafo from "./views/Grafo";
 import Hoje from "./views/Hoje";
 import Planejador from "./views/Planejador";
 import Wrapped from "./views/Wrapped";
+import Constelacao from "./views/Constelacao";
+import Lacunas from "./views/Lacunas";
+import Ira from "./views/Ira";
+import SqlPlayground from "./views/SqlPlayground";
 import JustStart from "./views/JustStart";
 import Materia from "./views/Materia";
 import Materias from "./views/Materias";
@@ -94,6 +98,18 @@ function AppShell() {
           <button className={is("planejador") || is("grade") ? "on" : ""} onClick={() => nav({ name: "planejador" })}>
             <i className="c-butter">{ico("🗓", "P")}</i> Planejador
           </button>
+          <button className={is("constelacao") ? "on" : ""} onClick={() => nav({ name: "constelacao" })}>
+            <i className="c-butter">{ico("✨", "C")}</i> Constelação
+          </button>
+          <button className={is("lacunas") ? "on" : ""} onClick={() => nav({ name: "lacunas" })}>
+            <i className="c-sky">{ico("🧩", "L")}</i> Lacunas
+          </button>
+          <button className={is("ira") ? "on" : ""} onClick={() => nav({ name: "ira" })}>
+            <i className="c-mint">{ico("🎓", "I")}</i> Calculadora de IRA
+          </button>
+          <button className={is("sql") ? "on" : ""} onClick={() => nav({ name: "sql" })}>
+            <i className="c-mint">{ico("🗄", "S")}</i> SQL Playground
+          </button>
           <button className={is("wrapped") ? "on" : ""} onClick={() => nav({ name: "wrapped" })}>
             <i className="c-rose">{ico("📊", "W")}</i> Meu Wrapped
           </button>
@@ -102,13 +118,22 @@ function AppShell() {
           </button>
         </nav>
         <div className="nav">
-          <h6>MATÉRIAS</h6>
-          {subjects.map((s) => (
+          <h6>DISCIPLINAS</h6>
+          {subjects.filter((s) => !isKnowledge(s)).map((s) => (
             <button key={s.id} className={activeSubject === s.id ? "on" : ""} onClick={() => nav({ name: "materia", id: s.id, view: "galeria" })}>
               <i className={`dot c-${s.color}`} /> {s.name}
             </button>
           ))}
-          <InlineAdd label="Nova matéria" onAdd={addSubject} />
+          <InlineAdd label="Nova disciplina" onAdd={(n) => addSubject(n, "disciplina")} />
+        </div>
+        <div className="nav">
+          <h6>CONHECIMENTOS</h6>
+          {subjects.filter(isKnowledge).map((s) => (
+            <button key={s.id} className={activeSubject === s.id ? "on" : ""} onClick={() => nav({ name: "materia", id: s.id, view: "galeria" })}>
+              <i className={`dot c-${s.color}`} /> {s.name}
+            </button>
+          ))}
+          <InlineAdd label="Novo conhecimento" onAdd={(n) => addSubject(n, "conhecimento")} />
         </div>
         <RefreshButton className="sync-line" label="↻ Atualizar" />
         {account.phase === "signed" && (
@@ -128,6 +153,10 @@ function AppShell() {
         {route.name === "planejador" && <Planejador key="p" initial={route.tab} />}
         {route.name === "grade" && <Planejador key="g" initial="grade" />}
         {route.name === "wrapped" && <Wrapped />}
+        {route.name === "sql" && <SqlPlayground />}
+        {route.name === "constelacao" && <Constelacao />}
+        {route.name === "lacunas" && <Lacunas nav={nav} />}
+        {route.name === "ira" && <Ira />}
         {route.name === "aparencia" && <Aparencia />}
       </main>
 
@@ -138,6 +167,7 @@ function AppShell() {
             ["materias", "Matérias", "mint", "📚"],
             ["grafo", "Cérebro", "sky", "🧠"],
             ["planejador", "Planejar", "butter", "🗓"],
+            ["sql", "SQL", "mint", "🗄"],
             ["aparencia", "Aparência", "peach", "🎨"],
           ] as const
         ).map(([n, label, c, e]) => (

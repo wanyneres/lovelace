@@ -213,6 +213,9 @@ export default function Hoje({ nav }: { nav: Nav }) {
         </div>
         {days > 0 && <span className="chip c-butter">🔥 {days} {days === 1 ? "dia seguido" : "dias seguidos"}</span>}
         <RefreshButton />
+        <button className="ghost" onClick={() => nav({ name: "ira" })}>🎓 IRA</button>
+        <button className="ghost" onClick={() => nav({ name: "lacunas" })}>🧩 Lacunas</button>
+        <button className="ghost" onClick={() => nav({ name: "constelacao" })}>✨ Constelação</button>
         <button className="ghost" onClick={() => nav({ name: "wrapped" })}>📊 Wrapped</button>
         <button className="ghost" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? "✓ Concluir" : "✎ Personalizar"}</button>
         <button className="btn js-btn" onClick={() => nav({ name: "start" })}>⚡ Just Start</button>
