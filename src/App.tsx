@@ -1,22 +1,62 @@
-import { useState } from "react";
-import { addSubject, useStore } from "./store";
-import { usePrefsEffect } from "./theme";
+import { useEffect, useState } from "react";
+import { MIN_SPLASH_MS, initAccount, useAccount } from "./account";
+import Splash from "./views/Splash";
+import RefreshButton from "./views/RefreshButton";
+import Auth from "./views/Auth";
+import NovaSenha from "./views/NovaSenha";
+import { activeOf, addSubject, switchWorkspace, useStore } from "./store";
+import { useLookEffect, wallpaperCss } from "./theme";
+import { playAmbient, stopAmbient } from "./sound";
 import type { Nav, Route } from "./types";
 import { InlineAdd } from "./ui";
 import Aparencia from "./views/Aparencia";
-import Grade from "./views/Grade";
+import Grafo from "./views/Grafo";
 import Hoje from "./views/Hoje";
+import Planejador from "./views/Planejador";
+import Wrapped from "./views/Wrapped";
+import JustStart from "./views/JustStart";
 import Materia from "./views/Materia";
 import Materias from "./views/Materias";
 import PageView from "./views/Pagina";
 
 export default function App() {
-  const prefs = useStore((s) => s.prefs);
+  const account = useAccount();
+  const [minDone, setMinDone] = useState(false);
+  useEffect(() => {
+    void initAccount();
+    const t = setTimeout(() => setMinDone(true), MIN_SPLASH_MS); // a tela de carregamento fica o tempo de ler a frase
+    return () => clearTimeout(t);
+  }, []);
+  if (account.phase === "loading" || !minDone) return <Splash />;
+  return (
+    <>
+      {account.phase === "anon" ? <Auth /> : account.phase === "recovery" ? <NovaSenha /> : <AppShell />}
+      {account.refreshing && <Splash />}
+    </>
+  );
+}
+
+function AppShell() {
+  const account = useAccount();
   const subjects = useStore((s) => s.subjects);
   const pages = useStore((s) => s.pages);
   const [route, setRoute] = useState<Route>({ name: "hoje" });
   const nav: Nav = (r) => setRoute(r);
-  usePrefsEffect(prefs);
+  const workspaces = useStore((s) => s.workspaces);
+  const active = useStore(activeOf);
+  const look = active.look;
+  useLookEffect(look);
+  const wall = look.wallpaper;
+
+  // Trocar de espaço (clique do usuário, então o navegador deixa tocar) liga o som ambiente do espaço ou desliga o atual.
+  function enter(id: string) {
+    if (id === active.id) return;
+    switchWorkspace(id);
+    const w = workspaces.find((x) => x.id === id);
+    if (w?.look.sound.kind) void playAmbient(w.look.sound.kind, w.look.sound.volume);
+    else stopAmbient();
+  }
+  const ico = (emoji: string, letter: string) => (look.icons === "emoji" ? emoji : look.icons === "letras" ? letter : "");
 
   const activeSubject =
     route.name === "materia" ? route.id : route.name === "pagina" ? pages.find((p) => p.id === route.id)?.subjectId : undefined;
@@ -24,19 +64,39 @@ export default function App() {
 
   return (
     <div className="app">
+      <div className="wall" style={{ background: wallpaperCss(wall), filter: wall.blur ? `blur(${wall.blur}px)` : undefined, transform: wall.blur ? "scale(1.08)" : undefined }} />
+      <div className="wall-veil" style={{ opacity: wall.dim }} />
       <aside className="side">
         <div className="logo">
-          <i /> estudo
+          <i /> lovelace
         </div>
+        {workspaces.length > 1 && (
+          <div className="ws-switch" role="tablist" aria-label="Espaços de trabalho">
+            {workspaces.map((w) => (
+              <button key={w.id} role="tab" aria-selected={w.id === active.id} className={w.id === active.id ? "on" : ""} title={w.name} onClick={() => enter(w.id)}>
+                {w.emoji}<span className="ws-name"> {w.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <nav className="nav">
           <button className={is("hoje") ? "on" : ""} onClick={() => nav({ name: "hoje" })}>
-            <i className="c-lilac" /> Hoje
+            <i className="c-lilac">{ico("🏠", "P")}</i> Painel
           </button>
-          <button className={is("grade") ? "on" : ""} onClick={() => nav({ name: "grade" })}>
-            <i className="c-butter" /> Grade horária
+          <button className={is("start") ? "on" : ""} onClick={() => nav({ name: "start" })}>
+            <i className="c-mint">{ico("⚡", "J")}</i> {look.icons === "emoji" ? "" : "⚡ "}Just Start
+          </button>
+          <button className={is("grafo") ? "on" : ""} onClick={() => nav({ name: "grafo" })}>
+            <i className="c-sky">{ico("🧠", "S")}</i> Segundo cérebro
+          </button>
+          <button className={is("planejador") || is("grade") ? "on" : ""} onClick={() => nav({ name: "planejador" })}>
+            <i className="c-butter">{ico("🗓", "P")}</i> Planejador
+          </button>
+          <button className={is("wrapped") ? "on" : ""} onClick={() => nav({ name: "wrapped" })}>
+            <i className="c-rose">{ico("📊", "W")}</i> Meu Wrapped
           </button>
           <button className={is("aparencia") ? "on" : ""} onClick={() => nav({ name: "aparencia" })}>
-            <i className="c-peach" /> Aparência
+            <i className="c-peach">{ico("🎨", "A")}</i> Aparência
           </button>
         </nav>
         <div className="nav">
@@ -48,6 +108,12 @@ export default function App() {
           ))}
           <InlineAdd label="Nova matéria" onAdd={addSubject} />
         </div>
+        <RefreshButton className="sync-line" label="↻ Atualizar" />
+        {account.phase === "signed" && (
+          <button className={`sync-line s-${account.sync}`} onClick={() => nav({ name: "aparencia" })} title={account.email ?? ""}>
+            {account.sync === "synced" ? "☁ Salvo" : account.sync === "error" ? "⚠ Offline" : "☁ Enviando…"}
+          </button>
+        )}
       </aside>
 
       <main className="main">
@@ -55,21 +121,26 @@ export default function App() {
         {route.name === "materias" && <Materias nav={nav} />}
         {route.name === "materia" && <Materia key={route.id} id={route.id} view={route.view} nav={nav} />}
         {route.name === "pagina" && <PageView id={route.id} nav={nav} />}
-        {route.name === "grade" && <Grade />}
+        {route.name === "grafo" && <Grafo nav={nav} />}
+        {route.name === "start" && <JustStart key={route.taskId ?? "-"} taskId={route.taskId} nav={nav} />}
+        {route.name === "planejador" && <Planejador key="p" initial={route.tab} />}
+        {route.name === "grade" && <Planejador key="g" initial="grade" />}
+        {route.name === "wrapped" && <Wrapped />}
         {route.name === "aparencia" && <Aparencia />}
       </main>
 
       <nav className="tabbar">
         {(
           [
-            ["hoje", "Hoje", "lilac"],
-            ["materias", "Matérias", "mint"],
-            ["grade", "Grade", "butter"],
-            ["aparencia", "Aparência", "peach"],
+            ["hoje", "Painel", "lilac", "🏠"],
+            ["materias", "Matérias", "mint", "📚"],
+            ["grafo", "Cérebro", "sky", "🧠"],
+            ["planejador", "Planejar", "butter", "🗓"],
+            ["aparencia", "Aparência", "peach", "🎨"],
           ] as const
-        ).map(([n, label, c]) => (
-          <button key={n} className={is(n) || (n === "materias" && activeSubject) ? "on" : ""} onClick={() => nav({ name: n })}>
-            <i className={`c-${c}`} />
+        ).map(([n, label, c, e]) => (
+          <button key={n} className={is(n) || (n === "planejador" && is("grade")) || (n === "materias" && activeSubject) ? "on" : ""} onClick={() => nav({ name: n })}>
+            <i className={`c-${c}`}>{ico(e, label[0])}</i>
             {label}
           </button>
         ))}

@@ -1,10 +1,18 @@
 import { useSyncExternalStore } from "react";
-import { COLORS, type ClassBlock, type Page, type Prefs, type State, type Status, type Task } from "./types";
+import { isoDay } from "./insights";
+import { migrateWorkspaces } from "./looks";
+import { COLORS, type ClassBlock, type Exam, type Exercise, type Look, type Page, type PlanItem, type Prefs, type Semester, type State, type Status, type Task, type WidgetCfg, type Workspace } from "./types";
 
 // shortcut: persistência em localStorage (≈5 MB), upgrade para SQLite/arquivos quando passar disso.
 const KEY = "estudo:v1";
 
 export const uid = () => crypto.randomUUID();
+
+const inDays = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return isoDay(d);
+};
 
 function seed(): State {
   const now = Date.now();
@@ -33,30 +41,76 @@ function seed(): State {
       { id: "c3", subjectId: null, title: "Bloco de estudo", kind: "estudo", day: 1, start: 14, end: 16, room: "Revisão" },
       { id: "c4", subjectId: "s3", title: "Inglês", kind: "aula", day: 2, start: 16, end: 18, room: "Online" },
     ],
-    prefs: { theme: "auto", font: "Nunito" },
+    exams: [
+      { id: "e1", subjectId: "s1", title: "Prova 1", date: inDays(6) },
+      { id: "e2", subjectId: "s2", title: "Seminário", date: inDays(13) },
+    ],
+    logs: [],
+    semester: { name: "Semestre atual", start: inDays(-35), end: inDays(84), passGrade: 6 },
+    plan: [],
+    exercises: [],
+    prefs: { weeklyGoal: 600 },
+    ...migrateWorkspaces({}),
   };
 }
 
-function load(): State {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return { ...seed(), ...JSON.parse(raw) };
-  } catch {
-    /* dados corrompidos: volta ao exemplo */
-  }
-  return seed();
+/** Completa um documento salvo (por versões antigas do app ou vindo da nuvem) com os campos novos. Lixo vira o exemplo. */
+export function hydrate(saved: unknown): State {
+  const base = seed();
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return base;
+  const sv = saved as Partial<State> & { prefs?: Partial<Prefs> };
+  // `prefs` e `semester` são mesclados campo a campo; tema e fonte antigos (em `prefs`) viram o primeiro espaço de trabalho.
+  return { ...base, ...sv, prefs: { ...base.prefs, ...sv.prefs }, semester: { ...base.semester, ...sv.semester }, ...migrateWorkspaces(sv as Parameters<typeof migrateWorkspaces>[0]) };
 }
 
-let state: State = load();
-const subs = new Set<() => void>();
-
-function set(fn: (s: State) => State) {
-  state = fn(state);
+/** Cópia salva neste aparelho: o estado e o momento (ms) da última alteração. */
+export function readCache(k: string): { state: State; at: number } | null {
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    const raw = localStorage.getItem(k);
+    if (!raw) return null;
+    return { state: hydrate(JSON.parse(raw)), at: Number(localStorage.getItem(k + ":at")) || 0 };
+  } catch {
+    return null; // dados corrompidos
+  }
+}
+export const clearCache = (k: string) => (localStorage.removeItem(k), localStorage.removeItem(k + ":at"));
+
+// `key` = onde gravar neste aparelho. Sem contas é a chave antiga; com contas, uma por pessoa; null = ninguém logado (não grava nada).
+let key: string | null = KEY;
+let state: State = readCache(KEY)?.state ?? seed();
+let changedAt = readCache(KEY)?.at ?? 0;
+const subs = new Set<() => void>();
+const changeSubs = new Set<() => void>();
+
+function persist() {
+  if (!key) return;
+  try {
+    localStorage.setItem(key, JSON.stringify(state));
+    localStorage.setItem(key + ":at", String(changedAt));
   } catch {
     alert("Sem espaço para salvar. Use imagens menores ou apague capas antigas.");
   }
+}
+
+function set(fn: (s: State) => State) {
+  state = fn(state);
+  changedAt = Date.now();
+  persist();
+  subs.forEach((f) => f());
+  changeSubs.forEach((f) => f());
+}
+
+export const getState = () => state;
+export const getChangedAt = () => changedAt;
+export const freshState = seed;
+/** Avisa quando o USUÁRIO altera algo (não quando o estado é trocado por `bindStorage`). */
+export const onLocalChange = (f: () => void) => (changeSubs.add(f), () => void changeSubs.delete(f));
+/** Troca o estado inteiro (login, logout) e passa a gravar em `k`. */
+export function bindStorage(k: string | null, next: State, at: number) {
+  key = k;
+  state = next;
+  changedAt = at;
+  persist();
   subs.forEach((f) => f());
 }
 
@@ -82,6 +136,10 @@ export const removeSubject = (id: string) =>
     pages: s.pages.filter((x) => x.subjectId !== id),
     tasks: s.tasks.filter((x) => x.subjectId !== id),
     classes: s.classes.filter((x) => x.subjectId !== id),
+    exams: s.exams.filter((x) => x.subjectId !== id),
+    logs: s.logs.filter((x) => x.subjectId !== id),
+    exercises: s.exercises.filter((x) => x.subjectId !== id),
+    plan: s.plan.filter((x) => x.subjectId !== id),
   }));
 
 export function addPage(subjectId: string): string {
@@ -117,9 +175,79 @@ export const moveTask = (id: string, status: Status, beforeId: string | null) =>
     return { ...s, tasks: rest };
   });
 
+export const setTaskDue = (id: string, due: string | undefined) =>
+  set((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, due } : t)) }));
+
+export const addExam = (subjectId: string, title: string, date: string, extra: Pick<Exam, "kind" | "weight"> = {}) =>
+  set((s) => ({ ...s, exams: [...s.exams, { id: uid(), subjectId, title, date, ...extra }] }));
+export const updateExam = (id: string, patch: Partial<Exam>) =>
+  set((s) => ({ ...s, exams: s.exams.map((e) => (e.id === id ? { ...e, ...patch } : e)) }));
+
+export const setSemester = (patch: Partial<Semester>) => set((s) => ({ ...s, semester: { ...s.semester, ...patch } }));
+
+/** Troca as sessões futuras ainda não feitas pelas novas; o que já passou ou foi feito fica. */
+export const replacePlan = (from: string, items: Omit<PlanItem, "id">[]) =>
+  set((s) => ({
+    ...s,
+    plan: [...s.plan.filter((p) => p.done || p.date < from), ...items.map((p) => ({ ...p, id: uid() }))],
+  }));
+export const removePlanItem = (id: string) => set((s) => ({ ...s, plan: s.plan.filter((p) => p.id !== id) }));
+/** Marca a sessão como feita (registra o tempo no estudo) ou desfaz (remove o registro). */
+export const togglePlanDone = (id: string, today: string) =>
+  set((s) => {
+    const p = s.plan.find((x) => x.id === id);
+    if (!p) return s;
+    if (p.done)
+      return { ...s, logs: s.logs.filter((l) => l.id !== p.logId), plan: s.plan.map((x) => (x.id === id ? { ...x, done: false, logId: undefined } : x)) };
+    const logId = uid();
+    const minutes = Math.round((p.end - p.start) * 60);
+    return {
+      ...s,
+      logs: [...s.logs, { id: logId, subjectId: p.subjectId, minutes, date: p.date < today ? p.date : today }],
+      plan: s.plan.map((x) => (x.id === id ? { ...x, done: true, logId } : x)),
+    };
+  });
+export const removeExam = (id: string) => set((s) => ({ ...s, exams: s.exams.filter((e) => e.id !== id) }));
+
+export const addLog = (subjectId: string | null, minutes: number, date: string) =>
+  set((s) => ({ ...s, logs: [...s.logs, { id: uid(), subjectId, minutes, date }] }));
+
+/** Registra exercícios do dia. Valores inválidos são ajustados: done ≥ 1 e 0 ≤ correct ≤ done. */
+export const addExercises = (subjectId: string | null, date: string, done: number, correct: number) => {
+  const n = Math.max(1, Math.floor(done) || 0);
+  const ok = Math.min(n, Math.max(0, Math.floor(correct) || 0));
+  set((s) => ({ ...s, exercises: [...s.exercises, { id: uid(), subjectId, date, done: n, correct: ok } satisfies Exercise] }));
+};
+export const removeExercise = (id: string) => set((s) => ({ ...s, exercises: s.exercises.filter((e) => e.id !== id) }));
+
 export const addClass = (b: Omit<ClassBlock, "id">) => set((s) => ({ ...s, classes: [...s.classes, { ...b, id: uid() }] }));
 export const removeClass = (id: string) => set((s) => ({ ...s, classes: s.classes.filter((c) => c.id !== id) }));
 export const setPrefs = (p: Partial<Prefs>) => set((s) => ({ ...s, prefs: { ...s.prefs, ...p } }));
+
+// ---------- espaços de trabalho (aparência + layout do Painel; os dados são compartilhados) ----------
+export const activeOf = (s: State): Workspace => s.workspaces.find((w) => w.id === s.activeWorkspace) ?? s.workspaces[0];
+const mapActive = (s: State, fn: (w: Workspace) => Workspace): State => ({ ...s, workspaces: s.workspaces.map((w) => (w.id === s.activeWorkspace ? fn(w) : w)) });
+export const setLook = (p: Partial<Look>) => set((s) => mapActive(s, (w) => ({ ...w, look: { ...w.look, ...p } })));
+/** Altera um widget lendo o estado atual (seguro para cliques em sequência). */
+export const patchWidget = (id: WidgetCfg["id"], p: Partial<WidgetCfg>) =>
+  set((s) => mapActive(s, (w) => ({ ...w, widgets: w.widgets.map((x) => (x.id === id ? { ...x, ...p } : x)) })));
+export const setWidgets = (widgets: WidgetCfg[]) => set((s) => mapActive(s, (w) => ({ ...w, widgets })));
+export const switchWorkspace = (id: string) => set((s) => (s.workspaces.some((w) => w.id === id) ? { ...s, activeWorkspace: id } : s));
+/** Cria um espaço a partir do atual (mesma aparência e painel) e já entra nele. */
+export const addWorkspace = (name: string, emoji: string) =>
+  set((s) => {
+    const cur = activeOf(s);
+    const w: Workspace = { id: uid(), name, emoji, look: structuredClone(cur.look), widgets: structuredClone(cur.widgets) };
+    return { ...s, workspaces: [...s.workspaces, w], activeWorkspace: w.id };
+  });
+export const updateWorkspace = (id: string, p: Partial<Pick<Workspace, "name" | "emoji">>) =>
+  set((s) => ({ ...s, workspaces: s.workspaces.map((w) => (w.id === id ? { ...w, ...p } : w)) }));
+export const removeWorkspace = (id: string) =>
+  set((s) => {
+    if (s.workspaces.length < 2) return s; // sempre sobra um
+    const workspaces = s.workspaces.filter((w) => w.id !== id);
+    return { ...s, workspaces, activeWorkspace: s.activeWorkspace === id ? workspaces[0].id : s.activeWorkspace };
+  });
 
 /** Devolve o bloco que bate de horário com `b` no mesmo dia, se houver. */
 export const findConflict = (classes: ClassBlock[], b: Pick<ClassBlock, "day" | "start" | "end">) =>

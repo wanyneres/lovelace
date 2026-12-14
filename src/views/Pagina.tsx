@@ -1,10 +1,28 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
+import type { SuggestionProps } from "@tiptap/suggestion";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
+import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
+import { TableKit } from "@tiptap/extension-table";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import Highlight from "@tiptap/extension-highlight";
+import { Mathematics } from "@tiptap/extension-mathematics";
+import { Markdown } from "@tiptap/markdown";
+import { common, createLowlight } from "lowlight";
 import { removePage, updatePage, useStore } from "../store";
 import { COLORS, type Nav, type Page } from "../types";
 import { ConfirmButton, IconView, Popover, coverStyle, readImage } from "../ui";
+import { Callout, Column, Columns, DetailsContent, DetailsSummary, PageRef, ToggleBlock, suggestionExtension, type Item } from "../editor/extensions";
+import { blockItems, norm } from "../editor/blocks";
+import { MathDialog, SuggestMenu, type MathTarget } from "../editor/widgets";
+
+const lowlight = createLowlight(common);
+const LANGS = ["javascript", "typescript", "python", "java", "c", "cpp", "csharp", "rust", "go", "sql", "bash", "json", "xml", "css", "markdown", "plaintext"];
+const MARKS = [["#fff3a3", "amarelo"], ["#ffd1dc", "rosa"], ["#c9f0dd", "verde"]];
+const CALLOUT_EMOJIS = ["💡", "⚠️", "📌", "✅", "❓", "🔥"];
+
+type MenuState = { kind: "slash" | "ref"; query: string; rect: DOMRect | null; command: (i: Item) => void };
 
 const EMOJIS = ["📚", "🧠", "✏️", "🌸", "⭐", "🎧", "🔬", "💡", "📝", "🌙", "🍀", "☕", "📐", "🏭", "🎨", "🧪", "💻", "🌍", "🎵", "🔥", "🦋", "🍓", "🐱", "🚀"];
 
@@ -20,8 +38,78 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
   const timer = useRef<number | undefined>(undefined);
   const latest = useRef(page.content);
 
+  const navRef = useRef(nav);
+  navRef.current = nav;
+  const pages = useStore((s) => s.pages);
+  const subjects = useStore((s) => s.subjects);
+  const live = useRef({ pages, subjects });
+  live.current = { pages, subjects };
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const menuRef = useRef(menu);
+  menuRef.current = menu;
+  const [idx, setIdx] = useState(0);
+  const idxRef = useRef(0);
+  idxRef.current = idx;
+  const [math, setMath] = useState<MathTarget | null>(null);
+
+  /** Itens do menu: blocos ("/") ou páginas ("[["), filtrados pelo texto digitado. */
+  const itemsFor = (kind: "slash" | "ref", query: string): Item[] => {
+    const q = norm(query);
+    if (kind === "slash") return blockItems({ math: (k) => setMath({ kind: k, pos: null, latex: "" }) }).filter((i) => norm(i.label + " " + (i.hint ?? "")).includes(q));
+    return live.current.pages
+      .filter((p) => p.id !== page.id && norm(p.title).includes(q))
+      .slice(0, 30)
+      .map((p) => ({
+        label: p.title || "Sem título",
+        hint: live.current.subjects.find((s) => s.id === p.subjectId)?.name,
+        run: (e, r) => e.chain().focus().deleteRange(r).insertContent([{ type: "pageRef", attrs: { id: p.id, title: p.title } }, { type: "text", text: " " }]).run(),
+      }));
+  };
+  const suggestRender = (kind: "slash" | "ref") => () => {
+    const show = (p: SuggestionProps<Item, Item>) => setMenu({ kind, query: p.query, rect: p.clientRect?.() ?? null, command: p.command });
+    return {
+      onStart: (p: SuggestionProps<Item, Item>) => (setIdx(0), show(p)),
+      onUpdate: (p: SuggestionProps<Item, Item>) => (p.query !== menuRef.current?.query && setIdx(0), show(p)),
+      onExit: () => setMenu(null),
+      onKeyDown: ({ event }: { event: KeyboardEvent }) => {
+        const m = menuRef.current;
+        if (!m) return false;
+        const list = itemsFor(m.kind, m.query);
+        const n = Math.max(list.length, 1);
+        if (event.key === "ArrowDown") return setIdx((idxRef.current + 1) % n), true;
+        if (event.key === "ArrowUp") return setIdx((idxRef.current + n - 1) % n), true;
+        if ((event.key === "Enter" || event.key === "Tab") && list[idxRef.current]) return m.command(list[idxRef.current]), true;
+        return false;
+      },
+    };
+  };
+
   const editor = useEditor({
-    extensions: [StarterKit, Placeholder.configure({ placeholder: "Escreva suas anotações…" })],
+    shouldRerenderOnTransaction: true,
+    extensions: [
+      StarterKit.configure({ codeBlock: false }),
+      Placeholder.configure({ placeholder: 'Escreva suas anotações… "/" abre os blocos, "[[" linka uma página' }),
+      CodeBlockLowlight.configure({ lowlight }),
+      TableKit,
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      ToggleBlock.configure({ persist: true }),
+      DetailsSummary,
+      DetailsContent,
+      Highlight.configure({ multicolor: true }),
+      Mathematics.configure({
+        katexOptions: { throwOnError: false },
+        inlineOptions: { onClick: (node, pos) => setMath({ kind: "inline", pos, latex: node.attrs.latex }) },
+        blockOptions: { onClick: (node, pos) => setMath({ kind: "block", pos, latex: node.attrs.latex }) },
+      }),
+      Callout,
+      Columns,
+      Column,
+      PageRef.configure({ open: (id) => navRef.current({ name: "pagina", id }) }),
+      suggestionExtension("slashMenu", "/", { items: () => [], render: suggestRender("slash") }),
+      suggestionExtension("pageLinkMenu", "[[", { allowSpaces: true, items: () => [], render: suggestRender("ref") }),
+      Markdown,
+    ],
     content: page.content,
     onUpdate: ({ editor }) => {
       latest.current = editor.getHTML();
@@ -63,11 +151,37 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
     void pickCover(e.dataTransfer.files[0]);
   };
 
-  const tb = (label: string, active: boolean, run: () => void) => (
-    <button className={active ? "on" : ""} onMouseDown={(e) => e.preventDefault()} onClick={run}>
+  const tb = (label: string, active: boolean, run: () => void, title?: string) => (
+    <button className={active ? "on" : ""} title={title} onMouseDown={(e) => e.preventDefault()} onClick={run}>
       {label}
     </button>
   );
+
+  function saveMath(latex: string) {
+    if (!editor || !math) return;
+    const c = editor.chain().focus();
+    if (math.pos === null) (math.kind === "block" ? c.insertBlockMath({ latex }) : c.insertInlineMath({ latex })).run();
+    else (math.kind === "block" ? c.updateBlockMath({ latex, pos: math.pos }) : c.updateInlineMath({ latex, pos: math.pos })).run();
+    setMath(null);
+  }
+  function deleteMath() {
+    if (!editor || !math || math.pos === null) return;
+    const c = editor.chain().focus();
+    (math.kind === "block" ? c.deleteBlockMath({ pos: math.pos }) : c.deleteInlineMath({ pos: math.pos })).run();
+    setMath(null);
+  }
+  // shortcut: baixa via <a download>; no app Tauri troque pelo plugin de diálogo/arquivos.
+  function exportMd() {
+    if (!editor) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([`# ${page.title}\n\n${editor.getMarkdown()}\n`], { type: "text/markdown" }));
+    a.download = (page.title || "pagina").replace(/[\\/:*?"<>|]/g, "-") + ".md";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  async function importMd(f?: File) {
+    if (f && editor) editor.chain().focus().insertContent(await f.text(), { contentType: "markdown" }).run();
+  }
 
   return (
     <div className="page">
@@ -144,15 +258,62 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
 
       {editor && (
         <div className="toolbar">
-          {tb("B", editor.isActive("bold"), () => editor.chain().focus().toggleBold().run())}
-          {tb("I", editor.isActive("italic"), () => editor.chain().focus().toggleItalic().run())}
+          {tb("B", editor.isActive("bold"), () => editor.chain().focus().toggleBold().run(), "Negrito")}
+          {tb("I", editor.isActive("italic"), () => editor.chain().focus().toggleItalic().run(), "Itálico")}
+          {tb("U", editor.isActive("underline"), () => editor.chain().focus().toggleUnderline().run(), "Sublinhado")}
+          {tb("S", editor.isActive("strike"), () => editor.chain().focus().toggleStrike().run(), "Tachado")}
+          {tb("</>", editor.isActive("code"), () => editor.chain().focus().toggleCode().run(), "Código na linha")}
+          {MARKS.map(([c, n]) => (
+            <button key={c} className={"mark" + (editor.isActive("highlight", { color: c }) ? " on" : "")} style={{ background: c }} title={"Marca-texto " + n} aria-label={"Marca-texto " + n} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().toggleHighlight({ color: c }).run()} />
+          ))}
+          <i className="sep" />
+          {tb("H1", editor.isActive("heading", { level: 1 }), () => editor.chain().focus().toggleHeading({ level: 1 }).run())}
           {tb("H2", editor.isActive("heading", { level: 2 }), () => editor.chain().focus().toggleHeading({ level: 2 }).run())}
-          {tb("•", editor.isActive("bulletList"), () => editor.chain().focus().toggleBulletList().run())}
-          {tb("1.", editor.isActive("orderedList"), () => editor.chain().focus().toggleOrderedList().run())}
-          {tb("❝", editor.isActive("blockquote"), () => editor.chain().focus().toggleBlockquote().run())}
+          {tb("H3", editor.isActive("heading", { level: 3 }), () => editor.chain().focus().toggleHeading({ level: 3 }).run())}
+          {tb("•", editor.isActive("bulletList"), () => editor.chain().focus().toggleBulletList().run(), "Lista")}
+          {tb("1.", editor.isActive("orderedList"), () => editor.chain().focus().toggleOrderedList().run(), "Lista numerada")}
+          {tb("☑", editor.isActive("taskList"), () => editor.chain().focus().toggleTaskList().run(), "Lista de tarefas")}
+          {tb("❝", editor.isActive("blockquote"), () => editor.chain().focus().toggleBlockquote().run(), "Citação")}
+          {tb("{ }", editor.isActive("codeBlock"), () => editor.chain().focus().toggleCodeBlock().run(), "Bloco de código")}
+          {tb("Σ", false, () => setMath({ kind: "block", pos: null, latex: "" }), "Fórmula LaTeX")}
+          <i className="sep" />
+          {editor.isActive("codeBlock") && (
+            <select aria-label="Linguagem" value={editor.getAttributes("codeBlock").language ?? ""} onChange={(e) => editor.chain().focus().updateAttributes("codeBlock", { language: e.target.value || null }).run()}>
+              <option value="">auto</option>
+              {LANGS.map((l) => <option key={l}>{l}</option>)}
+            </select>
+          )}
+          {editor.isActive("table") && (
+            <>
+              {tb("+ linha", false, () => editor.chain().focus().addRowAfter().run())}
+              {tb("+ coluna", false, () => editor.chain().focus().addColumnAfter().run())}
+              {tb("− linha", false, () => editor.chain().focus().deleteRow().run())}
+              {tb("− coluna", false, () => editor.chain().focus().deleteColumn().run())}
+              {tb("🗑 tabela", false, () => editor.chain().focus().deleteTable().run())}
+            </>
+          )}
+          {editor.isActive("callout") && (
+            <>
+              {COLORS.map((c) => (
+                <button key={c} className={`sw mini c-${c}`} aria-label={"Cor " + c} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().updateAttributes("callout", { color: c }).run()} />
+              ))}
+              {tb(editor.getAttributes("callout").emoji, false, () => {
+                const cur = CALLOUT_EMOJIS.indexOf(editor.getAttributes("callout").emoji);
+                editor.chain().focus().updateAttributes("callout", { emoji: CALLOUT_EMOJIS[(cur + 1) % CALLOUT_EMOJIS.length] }).run();
+              }, "Trocar emoji")}
+            </>
+          )}
+          <span className="grow" />
+          {tb("↓ .md", false, exportMd, "Exportar como Markdown")}
+          <label className="tbl" title="Importar Markdown">
+            ↑ .md
+            <input type="file" accept=".md,.markdown,.txt,text/markdown" hidden onChange={(e) => (void importMd(e.target.files?.[0]), (e.target.value = ""))} />
+          </label>
         </div>
       )}
       <EditorContent editor={editor} className="editor" />
+      {menu && <SuggestMenu items={itemsFor(menu.kind, menu.query)} index={idx} rect={menu.rect} onPick={menu.command} />}
+      {math && <MathDialog key={String(math.pos) + math.kind} target={math} onSave={saveMath} onDelete={deleteMath} onClose={() => setMath(null)} />}
     </div>
   );
 }

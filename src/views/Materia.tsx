@@ -61,7 +61,7 @@ export default function Materia({ id, view, nav }: { id: string; view: "galeria"
           </button>
         </div>
       ) : (
-        <Kanban subjectId={id} />
+        <Kanban subjectId={id} nav={nav} />
       )}
     </div>
   );

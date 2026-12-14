@@ -1,4 +1,4 @@
-import { useMemo, useState, type SyntheticEvent } from "react";
+import { useMemo, useState, type ReactNode, type SyntheticEvent } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -12,23 +12,27 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { addTask, moveTask, removeTask, useStore } from "../store";
-import { COLORS, STATUSES, type Status, type Task } from "../types";
+import { isoDay } from "../insights";
+import { addTask, moveTask, removeTask, setTaskDue, useStore } from "../store";
+import { COLORS, STATUSES, type Nav, type Status, type Task } from "../types";
 import { InlineAdd } from "../ui";
 
 const tagColor = (tag: string) => COLORS[[...tag].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
-function CardView({ t, lift }: { t: Task; lift?: boolean }) {
+function CardView({ t, lift, extra }: { t: Task; lift?: boolean; extra?: ReactNode }) {
   return (
     <article className={"kcard" + (lift ? " lift" : "")}>
       <h3>{t.title}</h3>
-      <span className={`tag c-${tagColor(t.tag)}`}>{t.tag}</span>
+      <div className="kmeta">
+        <span className={`tag c-${tagColor(t.tag)}`}>{t.tag}</span>
+        {extra ?? (t.due && <span className="due">{t.due.split("-").reverse().slice(0, 2).join("/")}</span>)}
+      </div>
     </article>
   );
 }
 
-function SortableCard({ t }: { t: Task }) {
+function SortableCard({ t, nav }: { t: Task; nav: Nav }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: t.id });
   return (
     <div
@@ -38,7 +42,26 @@ function SortableCard({ t }: { t: Task }) {
       {...attributes}
       {...listeners}
     >
-      <CardView t={t} />
+      <CardView
+        t={t}
+        extra={
+          <input
+            type="date"
+            className={"due" + (t.due && t.due < isoDay(new Date()) && t.status !== "done" ? " late" : "")}
+            value={t.due ?? ""}
+            title="Prazo"
+            onMouseDown={stop}
+            onTouchStart={stop}
+            onPointerDown={stop}
+            onChange={(e) => setTaskDue(t.id, e.target.value || undefined)}
+          />
+        }
+      />
+      {t.status !== "done" && (
+        <button className="go" aria-label="Just Start: começar esta tarefa" title="Just Start: só o primeiro passo" onMouseDown={stop} onTouchStart={stop} onPointerDown={stop} onClick={() => nav({ name: "start", taskId: t.id })}>
+          ⚡
+        </button>
+      )}
       <button className="x" aria-label="Apagar card" onMouseDown={stop} onTouchStart={stop} onPointerDown={stop} onClick={() => removeTask(t.id)}>
         ×
       </button>
@@ -46,7 +69,7 @@ function SortableCard({ t }: { t: Task }) {
   );
 }
 
-function Column({ status, label, color, tasks, subjectId }: { status: Status; label: string; color: string; tasks: Task[]; subjectId: string }) {
+function Column({ status, label, color, tasks, subjectId, nav }: { status: Status; label: string; color: string; tasks: Task[]; subjectId: string; nav: Nav }) {
   const { setNodeRef, isOver } = useDroppable({ id: "col:" + status });
   return (
     <section className={"kcol" + (isOver ? " over" : "")}>
@@ -58,7 +81,7 @@ function Column({ status, label, color, tasks, subjectId }: { status: Status; la
       <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
         <div ref={setNodeRef} className="kcol-body">
           {tasks.map((t) => (
-            <SortableCard key={t.id} t={t} />
+            <SortableCard key={t.id} t={t} nav={nav} />
           ))}
         </div>
       </SortableContext>
@@ -67,7 +90,7 @@ function Column({ status, label, color, tasks, subjectId }: { status: Status; la
   );
 }
 
-export default function Kanban({ subjectId }: { subjectId: string }) {
+export default function Kanban({ subjectId, nav }: { subjectId: string; nav: Nav }) {
   const all = useStore((s) => s.tasks);
   const mine = useMemo(() => all.filter((t) => t.subjectId === subjectId), [all, subjectId]);
   const [active, setActive] = useState<Task | null>(null);
@@ -104,7 +127,7 @@ export default function Kanban({ subjectId }: { subjectId: string }) {
     >
       <div className="board">
         {STATUSES.map((s) => (
-          <Column key={s.id} status={s.id} label={s.label} color={s.color} subjectId={subjectId} tasks={mine.filter((t) => t.status === s.id)} />
+          <Column key={s.id} status={s.id} label={s.label} color={s.color} subjectId={subjectId} nav={nav} tasks={mine.filter((t) => t.status === s.id)} />
         ))}
       </div>
       <DragOverlay>{active ? <CardView t={active} lift /> : null}</DragOverlay>

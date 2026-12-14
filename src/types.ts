@@ -27,7 +27,25 @@ export const STATUSES: { id: Status; label: string; color: ColorKey }[] = [
   { id: "done", label: "Concluído", color: "mint" },
 ];
 
-export type Task = { id: string; subjectId: string; title: string; tag: string; status: Status };
+/** due: data de entrega no formato AAAA-MM-DD (opcional). */
+export type Task = { id: string; subjectId: string; title: string; tag: string; status: Status; due?: string };
+
+/** Avaliação (prova ou trabalho). date: AAAA-MM-DD; weight: peso na média (padrão 1); grade: nota 0–10 depois de corrigida. */
+export type Exam = { id: string; subjectId: string; title: string; date: string; kind?: "prova" | "trabalho"; weight?: number; grade?: number | null };
+
+/** Sessão de estudo gerada pelo plano automático. start/end em horas (8.5 = 08:30). logId: registro criado ao marcar como feita. */
+export type PlanItem = { id: string; subjectId: string; date: string; start: number; end: number; reason: string; done?: boolean; logId?: string };
+
+/** Semestre letivo. passGrade: média mínima para passar. */
+export type Semester = { name: string; start: string; end: string; passGrade: number };
+
+export type PlanTab = "calendario" | "grade" | "notas" | "plano";
+
+/** Registro de tempo estudado. date: AAAA-MM-DD; minutes > 0. */
+export type StudyLog = { id: string; subjectId: string | null; date: string; minutes: number };
+
+/** Exercícios resolvidos num dia: `done` feitos, `correct` acertados (0 ≤ correct ≤ done). */
+export type Exercise = { id: string; subjectId: string | null; date: string; done: number; correct: number };
 
 /** Bloco da grade horária. day: 0 = segunda … 5 = sábado. Horas em número (8.5 = 08:30). */
 export type ClassBlock = {
@@ -41,22 +59,58 @@ export type ClassBlock = {
   room: string;
 };
 
-export type FontKey = "Nunito" | "Quicksand" | "Poppins" | "Lora" | "Atkinson" | "Caveat";
-export type Prefs = { theme: "light" | "dark" | "auto"; font: FontKey };
+export type FontKey = "Geist" | "Nunito" | "Quicksand" | "Poppins" | "Lora" | "Atkinson" | "Caveat";
+/** weeklyGoal: meta de estudo por semana, em minutos. */
+export type Prefs = { weeklyGoal: number };
+
+export type SoundKind = "chuva" | "ondas" | "vento" | "marrom" | "branco";
+
+/** Aparência de um espaço de trabalho. */
+export type Look = {
+  theme: "light" | "dark" | "auto";
+  font: FontKey;
+  /** null = paleta pastel padrão; senão 1 a 8 cores (#rrggbb) das quais o tema é derivado. */
+  palette: { name: string; colors: string[] } | null;
+  /** value: gradiente CSS, cor #rrggbb ou imagem (data URL). dim: 0–0.9 (véu da cor de fundo); blur: px. */
+  wallpaper: { kind: "none" | "gradient" | "color" | "image"; value: string; dim: number; blur: number };
+  icons: "pontos" | "emoji" | "letras";
+  round: "reto" | "suave" | "redondo";
+  density: "compacta" | "confortavel" | "ampla";
+  sidebar: "esquerda" | "direita" | "mini";
+  motion: "off" | "normal" | "cheia";
+  sound: { kind: SoundKind | null; volume: number };
+};
+
+export type WidgetId = "foco" | "recos" | "provas" | "hoje" | "semana" | "materias" | "som";
+export type WidgetCfg = { id: WidgetId; hidden?: boolean; wide?: boolean };
+
+/** Espaço de trabalho: aparência + organização do Painel. Os dados (matérias, páginas…) são compartilhados. */
+export type Workspace = { id: string; name: string; emoji: string; look: Look; widgets: WidgetCfg[] };
 
 export type State = {
   subjects: Subject[];
   pages: Page[];
   tasks: Task[];
   classes: ClassBlock[];
+  exams: Exam[];
+  logs: StudyLog[];
+  semester: Semester;
+  plan: PlanItem[];
   prefs: Prefs;
+  exercises: Exercise[];
+  workspaces: Workspace[];
+  activeWorkspace: string;
 };
 
 export type Route =
   | { name: "hoje" }
   | { name: "materias" }
+  | { name: "grafo" }
+  | { name: "planejador"; tab?: PlanTab }
+  | { name: "start"; taskId?: string }
   | { name: "materia"; id: string; view: "galeria" | "quadro" }
   | { name: "pagina"; id: string }
   | { name: "grade" }
+  | { name: "wrapped" }
   | { name: "aparencia" };
 export type Nav = (r: Route) => void;

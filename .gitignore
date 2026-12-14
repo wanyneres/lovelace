@@ -6,3 +6,7 @@ dist
 # Tauri / Rust
 src-tauri/target
 src-tauri/gen/schemas
+
+# Chaves do Supabase (não versionar)
+.env
+.env.local

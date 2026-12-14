@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Estudo",
+  "productName": "Lovelace",
   "version": "0.1.0",
   "identifier": "app.estudo.desktop",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Estudo",
+        "title": "Lovelace",
         "width": 1200,
         "height": 800,
         "minWidth": 360,

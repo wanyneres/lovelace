@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { fmtHour } from "../insights";
 import { addClass, findConflict, removeClass, useStore } from "../store";
 import type { ClassBlock } from "../types";
 
@@ -7,7 +8,6 @@ const H0 = 7;
 const H1 = 22;
 const RH = 48; // altura de 1 hora, em px
 
-export const fmtHour = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${h % 1 ? "30" : "00"}`;
 const HOURS = Array.from({ length: (H1 - H0) * 2 + 1 }, (_, i) => H0 + i / 2);
 
 export default function Grade() {
