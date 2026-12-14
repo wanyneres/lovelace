@@ -62,3 +62,6 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.email_for_username(text), public.username_available(text) from public;
 grant execute on function public.email_for_username(text), public.username_available(text) to anon, authenticated;
+
+-- Projetos criados sem "Grant API access to new tables": libera as tabelas para quem está logado (as regras de linha acima limitam cada pessoa à própria linha).
+grant select, insert, update, delete on public.user_data, public.profiles to authenticated;

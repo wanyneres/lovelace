@@ -26,7 +26,8 @@ let stopListening: (() => void) | null = null;
 
 /** Erro que já vem em português e deve ser mostrado como está. */
 class UserError extends Error {}
-const errText = (e: unknown) => (e instanceof UserError ? e.message : friendlyAuthError(e instanceof Error ? e.message : String(e)));
+const msgOf = (e: unknown) => (e instanceof Error ? e.message : String((e as { message?: unknown } | null)?.message ?? e));
+const errText = (e: unknown) => (e instanceof UserError ? e.message : friendlyAuthError(msgOf(e)));
 
 export async function initAccount() {
   try {
@@ -54,7 +55,9 @@ async function enter(s: Session) {
   let doc = null, offline = false;
   try {
     doc = await r.pull(s.userId);
-  } catch {
+  } catch (e) {
+    // só falha de rede vale como "offline"; erro do banco (permissão, tabela ausente) aparece como erro
+    if (!/fetch|network|timeout/i.test(msgOf(e))) throw e;
     offline = true;
   }
   if (offline && !local) throw new Error("Sem conexão com a internet. Conecte-se para entrar pela primeira vez neste aparelho.");
