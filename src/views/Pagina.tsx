@@ -7,6 +7,8 @@ import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import { TableKit } from "@tiptap/extension-table";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import Highlight from "@tiptap/extension-highlight";
+import Image from "@tiptap/extension-image";
+import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { Mathematics } from "@tiptap/extension-mathematics";
 import { Markdown } from "@tiptap/markdown";
 import { common, createLowlight } from "lowlight";
@@ -20,6 +22,7 @@ import { MathDialog, SuggestMenu, type MathTarget } from "../editor/widgets";
 const lowlight = createLowlight(common);
 const LANGS = ["javascript", "typescript", "python", "java", "c", "cpp", "csharp", "rust", "go", "sql", "bash", "json", "xml", "css", "markdown", "plaintext"];
 const MARKS = [["#fff3a3", "amarelo"], ["#ffd1dc", "rosa"], ["#c9f0dd", "verde"]];
+const TEXT_COLORS = ["#e03131", "#e8590c", "#2f9e44", "#1c7ed6", "#7048e8", "#d6336c"];
 const CALLOUT_EMOJIS = ["💡", "⚠️", "📌", "✅", "❓", "🔥"];
 
 type MenuState = { kind: "slash" | "ref"; query: string; rect: DOMRect | null; command: (i: Item) => void };
@@ -51,6 +54,7 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
   const idxRef = useRef(0);
   idxRef.current = idx;
   const [math, setMath] = useState<MathTarget | null>(null);
+  const editorRef = useRef<ReturnType<typeof useEditor>>(null);
 
   /** Itens do menu: blocos ("/") ou páginas ("[["), filtrados pelo texto digitado. */
   const itemsFor = (kind: "slash" | "ref", query: string): Item[] => {
@@ -97,6 +101,9 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
       DetailsSummary,
       DetailsContent,
       Highlight.configure({ multicolor: true }),
+      TextStyle,
+      Color,
+      Image.configure({ allowBase64: true }),
       Mathematics.configure({
         katexOptions: { throwOnError: false },
         inlineOptions: { onClick: (node, pos) => setMath({ kind: "inline", pos, latex: node.attrs.latex }) },
@@ -110,6 +117,10 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
       suggestionExtension("pageLinkMenu", "[[", { allowSpaces: true, items: () => [], render: suggestRender("ref") }),
       Markdown,
     ],
+    editorProps: {
+      handlePaste: (_v, e) => takeImages(e.clipboardData?.files),
+      handleDrop: (_v, e) => takeImages((e as globalThis.DragEvent).dataTransfer?.files),
+    },
     content: page.content,
     onUpdate: ({ editor }) => {
       latest.current = editor.getHTML();
@@ -117,6 +128,8 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
       timer.current = window.setTimeout(() => updatePage(page.id, { content: latest.current }), 400);
     },
   });
+
+  editorRef.current = editor;
 
   // Ao sair da página, grava o que ainda estava no "debounce".
   useEffect(
@@ -145,6 +158,21 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
     } catch {
       alert("Não consegui ler essa imagem.");
     }
+  }
+  /** Insere imagens (reduzidas a 1200 px, JPEG) no cursor. Devolve true se havia imagem, para o editor não tratar o evento. */
+  function takeImages(files?: FileList | null) {
+    const imgs = [...(files ?? [])].filter((f) => f.type.startsWith("image/"));
+    if (!imgs.length) return false;
+    void (async () => {
+      for (const f of imgs) {
+        try {
+          editorRef.current?.chain().focus().setImage({ src: await readImage(f, 1200, "image/jpeg"), alt: f.name }).run();
+        } catch {
+          alert("Não consegui ler essa imagem.");
+        }
+      }
+    })();
+    return true;
   }
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
@@ -266,6 +294,11 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
           {MARKS.map(([c, n]) => (
             <button key={c} className={"mark" + (editor.isActive("highlight", { color: c }) ? " on" : "")} style={{ background: c }} title={"Marca-texto " + n} aria-label={"Marca-texto " + n} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().toggleHighlight({ color: c }).run()} />
           ))}
+          {TEXT_COLORS.map((c) => (
+            <button key={c} className={"mark" + (editor.isActive("textStyle", { color: c }) ? " on" : "")} style={{ background: c }} title="Cor do texto" aria-label={"Cor do texto " + c} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().setColor(c).run()} />
+          ))}
+          <input type="color" className="tcolor" aria-label="Outra cor do texto" title="Outra cor do texto" value={editor.getAttributes("textStyle").color ?? "#888888"} onChange={(e) => editor.chain().focus().setColor(e.target.value).run()} />
+          {tb("A✕", false, () => editor.chain().focus().unsetColor().run(), "Voltar à cor padrão do texto")}
           <i className="sep" />
           {tb("H1", editor.isActive("heading", { level: 1 }), () => editor.chain().focus().toggleHeading({ level: 1 }).run())}
           {tb("H2", editor.isActive("heading", { level: 2 }), () => editor.chain().focus().toggleHeading({ level: 2 }).run())}
@@ -275,6 +308,10 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
           {tb("☑", editor.isActive("taskList"), () => editor.chain().focus().toggleTaskList().run(), "Lista de tarefas")}
           {tb("❝", editor.isActive("blockquote"), () => editor.chain().focus().toggleBlockquote().run(), "Citação")}
           {tb("{ }", editor.isActive("codeBlock"), () => editor.chain().focus().toggleCodeBlock().run(), "Bloco de código")}
+          <label className="tbl" title="Inserir imagem">
+            🖼
+            <input type="file" accept="image/*" multiple hidden onChange={(e) => (takeImages(e.target.files), (e.target.value = ""))} />
+          </label>
           {tb("Σ", false, () => setMath({ kind: "block", pos: null, latex: "" }), "Fórmula LaTeX")}
           <i className="sep" />
           {editor.isActive("codeBlock") && (
