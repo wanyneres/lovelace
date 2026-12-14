@@ -71,6 +71,12 @@ export type Star = { id: string; name: string; subjectId: string | null; at: num
 /** Disciplina na calculadora de IRA (UnB). free: módulo livre (fora da MP). planned: ainda não cursada, só simulação. */
 export type IraCourse = { id: string; name: string; mention: "SS" | "MS" | "MM" | "MI" | "II" | "SR"; credits: number; semester: number; free?: boolean; planned?: boolean };
 
+/** Estágio: dados do contrato. start: yyyy-mm-dd. */
+export type Internship = { company: string; role: string; supervisor: string; start: string };
+/** Registro do diário de estágio. day: yyyy-mm-dd. done só vale para tarefas. */
+export type InternKind = "tarefa" | "aprendizado" | "feedback" | "reuniao";
+export type InternEntry = { id: string; day: string; kind: InternKind; text: string; tech?: string; done?: boolean };
+
 export type FontKey = "Geist" | "Nunito" | "Quicksand" | "Poppins" | "Lora" | "Atkinson" | "Caveat";
 /** weeklyGoal: meta de estudo por semana, em minutos. */
 export type Prefs = { weeklyGoal: number };
@@ -112,6 +118,8 @@ export type State = {
   exercises: Exercise[];
   stars: Star[];
   iraCourses: IraCourse[];
+  internship: Internship;
+  internLog: InternEntry[];
   workspaces: Workspace[];
   activeWorkspace: string;
 };
@@ -130,5 +138,6 @@ export type Route =
   | { name: "constelacao" }
   | { name: "lacunas" }
   | { name: "ira" }
+  | { name: "estagio" }
   | { name: "aparencia" };
 export type Nav = (r: Route) => void;

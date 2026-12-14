@@ -18,6 +18,7 @@ import Wrapped from "./views/Wrapped";
 import Constelacao from "./views/Constelacao";
 import Lacunas from "./views/Lacunas";
 import Ira from "./views/Ira";
+import Estagio from "./views/Estagio";
 import SqlPlayground from "./views/SqlPlayground";
 import JustStart from "./views/JustStart";
 import Materia from "./views/Materia";
@@ -107,6 +108,9 @@ function AppShell() {
           <button className={is("ira") ? "on" : ""} onClick={() => nav({ name: "ira" })}>
             <i className="c-mint">{ico("🎓", "I")}</i> Calculadora de IRA
           </button>
+          <button className={is("estagio") ? "on" : ""} onClick={() => nav({ name: "estagio" })}>
+            <i className="c-peach">{ico("💼", "E")}</i> Estágio
+          </button>
           <button className={is("sql") ? "on" : ""} onClick={() => nav({ name: "sql" })}>
             <i className="c-mint">{ico("🗄", "S")}</i> SQL Playground
           </button>
@@ -157,6 +161,7 @@ function AppShell() {
         {route.name === "constelacao" && <Constelacao />}
         {route.name === "lacunas" && <Lacunas nav={nav} />}
         {route.name === "ira" && <Ira />}
+        {route.name === "estagio" && <Estagio />}
         {route.name === "aparencia" && <Aparencia />}
       </main>
 

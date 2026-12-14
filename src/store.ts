@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { isoDay } from "./insights";
 import { migrateWorkspaces } from "./looks";
-import { COLORS, type ClassBlock, type Exam, type Exercise, type IraCourse, type Look, type Page, type PlanItem, type Prefs, type Semester, type Star, type State, type Status, type Task, type WidgetCfg, type Workspace } from "./types";
+import { COLORS, type ClassBlock, type Exam, type Exercise, type InternEntry, type Internship, type IraCourse, type Look, type Page, type PlanItem, type Prefs, type Semester, type Star, type State, type Status, type Task, type WidgetCfg, type Workspace } from "./types";
 
 // shortcut: persistência em localStorage (≈5 MB), upgrade para SQLite/arquivos quando passar disso.
 const KEY = "estudo:v1";
@@ -52,6 +52,8 @@ function seed(): State {
     exercises: [],
     stars: [],
     iraCourses: [],
+    internship: { company: "", role: "", supervisor: "", start: "" },
+    internLog: [],
     prefs: { weeklyGoal: 600 },
     ...migrateWorkspaces({}),
   };
@@ -268,6 +270,15 @@ const cleanIra = (c: Omit<IraCourse, "id">): Omit<IraCourse, "id"> => ({ ...c, n
 export const addIraCourse = (c: Omit<IraCourse, "id">) => set((s) => ({ ...s, iraCourses: [...s.iraCourses, { ...cleanIra(c), id: uid() }] }));
 export const updateIraCourse = (id: string, p: Partial<Omit<IraCourse, "id">>) =>
   set((s) => ({ ...s, iraCourses: s.iraCourses.map((x) => (x.id === id ? { id, ...cleanIra({ ...x, ...p }) } : x)) }));
+export const setInternship = (p: Partial<Internship>) => set((s) => ({ ...s, internship: { ...s.internship, ...p } }));
+export const addInternEntry = (e: Omit<InternEntry, "id" | "day"> & { day?: string }) => {
+  const text = e.text.trim().slice(0, 500);
+  if (!text) return;
+  const tech = e.tech?.trim().slice(0, 40);
+  set((s) => ({ ...s, internLog: [...s.internLog, { id: uid(), day: e.day || isoDay(new Date()), kind: e.kind, text, ...(tech ? { tech } : {}) }] }));
+};
+export const toggleInternDone = (id: string) => set((s) => ({ ...s, internLog: s.internLog.map((x) => (x.id === id ? { ...x, done: !x.done } : x)) }));
+export const removeInternEntry = (id: string) => set((s) => ({ ...s, internLog: s.internLog.filter((x) => x.id !== id) }));
 export const removeIraCourse = (id: string) => set((s) => ({ ...s, iraCourses: s.iraCourses.filter((x) => x.id !== id) }));
 
 export const addClass = (b: Omit<ClassBlock, "id">) => set((s) => ({ ...s, classes: [...s.classes, { ...b, id: uid() }] }));
