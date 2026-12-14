@@ -117,4 +117,5 @@ assert.equal(checkPassword("").failed.length, 3);
 assert.equal(checkPassword("Abcdef!").ok, false); // 7 caracteres
 assert.equal(checkPassword("Abcdef!g").ok, true); // exatamente 8
 
+assert.match(friendlyAuthError("Could not find the function public.username_available(u) in the schema cache"), /schema\.sql/);
 console.log("sync: ok");

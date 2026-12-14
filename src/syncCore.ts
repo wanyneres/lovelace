@@ -95,6 +95,7 @@ export function friendlyAuthError(message: string): string {
   if (m.includes("expired") || m.includes("invalid or has") || m.includes("session missing") || m.includes("otp")) return "O link expirou ou já foi usado. Peça um novo.";
   if (m.includes("weak") || m.includes("pwned")) return "Essa senha é muito comum ou já vazou. Escolha outra.";
   if (m.includes("username taken") || m.includes("saving new user") || m.includes("duplicate key")) return "Esse nome de usuário não está disponível.";
+  if (m.includes("could not find the function") || m.includes("schema cache") || m.includes("does not exist") || m.includes("permission denied")) return "O banco de dados ainda não foi configurado. Rode o arquivo supabase/schema.sql no Supabase (SQL Editor).";
   if (m.includes("rate limit") || m.includes("too many")) return "Muitas tentativas. Espere alguns minutos e tente de novo.";
   if (m.includes("failed to fetch") || m.includes("network") || m.includes("sem conexão")) return "Sem conexão com a internet.";
   return "Não foi possível concluir. Tente de novo.";

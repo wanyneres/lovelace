@@ -17,23 +17,6 @@ jobs:
         with: { workspaces: src-tauri }
       - run: npm ci
       - run: npm test
-      # diagnóstico: se o build falhar, mostra o fim do log como anotação (os logs completos exigem login)
-      - name: build (diagnóstico)
-        shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: |
-          set +e
-          npm run tauri build -- --ci > build.log 2>&1
-          code=$?
-          if [ $code -ne 0 ]; then
-            msg=$(grep -iE "error|failed|panicked|cannot|not found" build.log | head -12 | sed "s/%/%25/g" | awk "{printf \"%s%%0A\", \$0}")
-            echo "::error title=tauri build falhou::$msg"
-            exit $code
-          fi
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

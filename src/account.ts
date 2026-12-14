@@ -96,6 +96,7 @@ async function guarded(fn: () => Promise<void>): Promise<string | null> {
     await fn();
     return null;
   } catch (e) {
+    console.error("[conta]", e); // a mensagem original fica no console (F12) para diagnóstico
     return errText(e);
   } finally {
     update({ busy: false });
