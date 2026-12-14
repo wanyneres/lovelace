@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
+  base: process.env.VITE_BASE || "/", // /lovelace/ ao publicar no GitHub Pages
   plugins: [react()],
   clearScreen: false,
   server: {

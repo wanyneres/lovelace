@@ -51,7 +51,7 @@ function supabaseRemote(client: SupabaseClient): Remote {
       return toSession(data.user)!;
     },
     async signUp(email, password, username) {
-      const { data, error } = await client.auth.signUp({ email, password, options: { data: { username } } });
+      const { data, error } = await client.auth.signUp({ email, password, options: { data: { username }, emailRedirectTo: redirectTo() } });
       if (error) throw error;
       // e-mail já cadastrado (com confirmação ligada) volta sem erro e sem identidades: tratar como "já existe"
       if (data.user && data.user.identities?.length === 0) throw new Error("User already registered");

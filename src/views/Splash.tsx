@@ -15,7 +15,7 @@ export default function Splash() {
         <b className="shooting s3">★</b>
       </div>
       <div className="splash-body">
-        <img src="/icon-192.png" alt="" width={72} height={72} />
+        <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" width={72} height={72} />
         <p className="splash-phrase">{phrase}</p>
         <span className="splash-btn"><span className="spinner" aria-hidden="true" /> Carregando…</span>
       </div>
