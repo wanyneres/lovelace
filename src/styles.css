@@ -1,7 +1,7 @@
 /* ===== Tema: soft pastel (claro) e versão escura ===== */
 :root {
   --bg: #fbf7f4; --ink: #3b3552; --mute: #8a84a0; --line: #efe8e2; --col: #f4ede6; --side: #f6efe9;
-  --card: #ffffff; --dot: #e3dad2; --shadow: rgba(90, 77, 128, 0.1);
+  --card: #ffffff; --tbl: #4a4755; --dot: #e3dad2; --shadow: rgba(90, 77, 128, 0.1);
   --lilac: #e4ddfb; --lilacD: #7c6be0; --peach: #ffe3d3; --peachD: #e8855e; --mint: #d8f3e4; --mintD: #3fa878;
   --sky: #d6eafb; --skyD: #4a93d4; --butter: #fff0c2; --butterD: #c99a22; --rose: #fcdde6; --roseD: #d9658a;
   --font: "Geist Sans", system-ui, sans-serif;
@@ -9,7 +9,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #17151f; --ink: #ece9f7; --mute: #a29db8; --line: #33304a; --col: #1f1c2b; --side: #1b1826;
-  --card: #262336; --dot: #3a3650; --shadow: rgba(0, 0, 0, 0.35);
+  --card: #262336; --tbl: #d9d6e4; --dot: #3a3650; --shadow: rgba(0, 0, 0, 0.35);
   --lilac: #3a3365; --lilacD: #b3a7ff; --peach: #4a3329; --peachD: #ff9d78; --mint: #1f3d33; --mintD: #5fd3a0;
   --sky: #1f3550; --skyD: #7db9f0; --butter: #473c1b; --butterD: #f0c557; --rose: #4a2536; --roseD: #f58bae;
 }
@@ -217,7 +217,7 @@ span.due { width: auto; }
 .hljs-number, .hljs-meta, .hljs-symbol, .hljs-variable { color: #ffc29b; }
 .hljs-function .hljs-title, .hljs-title.function_, .hljs-type, .hljs-class .hljs-title { color: #8fc8ff; }
 .editor table { border-collapse: collapse; width: 100%; table-layout: fixed; overflow: hidden; }
-.editor th, .editor td { border: 2px solid var(--line); padding: 6px 10px; vertical-align: top; position: relative; min-width: 60px; }
+.editor th, .editor td { border: 1px solid var(--tbl); padding: 6px 10px; vertical-align: top; position: relative; min-width: 60px; }
 .editor th { background: var(--col); text-align: left; }
 .editor .selectedCell::after { content: ""; position: absolute; inset: 0; background: var(--lilac); opacity: 0.45; pointer-events: none; }
 .editor ul[data-type="taskList"] { list-style: none; padding-left: 0.2em; }
