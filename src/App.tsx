@@ -157,7 +157,7 @@ function AppShell() {
         {route.name === "hoje" && <Hoje nav={nav} />}
         {route.name === "materias" && <Materias nav={nav} />}
         {route.name === "materia" && <Materia key={route.id} id={route.id} view={route.view} nav={nav} />}
-        {route.name === "pagina" && <PageView id={route.id} nav={nav} />}
+        {route.name === "pagina" && <PageView key={account.gen} id={route.id} nav={nav} />}
         {route.name === "grafo" && <Grafo nav={nav} />}
         {route.name === "start" && <JustStart key={route.taskId ?? "-"} taskId={route.taskId} nav={nav} />}
         {route.name === "planejador" && <Planejador key="p" initial={route.tab} />}

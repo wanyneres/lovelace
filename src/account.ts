@@ -7,8 +7,8 @@ import { bindStorage, clearCache, freshState, getChangedAt, getState, hydrate, o
 import { createSyncer, friendlyAuthError, reconcile, type SyncStatus } from "./syncCore";
 
 /** loading: descobrindo se há sessão · anon: precisa entrar · signed: logado · local: sem contas (sem .env), dados só neste aparelho. */
-export type Account = { phase: "loading" | "anon" | "recovery" | "signed" | "local"; email: string | null; sync: SyncStatus; busy: boolean; notice: string | null; username: string | null; refreshing: boolean };
-let acc: Account = { phase: "loading", email: null, sync: "synced", busy: false, notice: null, username: null, refreshing: false };
+export type Account = { phase: "loading" | "anon" | "recovery" | "signed" | "local"; email: string | null; sync: SyncStatus; busy: boolean; notice: string | null; username: string | null; refreshing: boolean; gen: number };
+let acc: Account = { phase: "loading", email: null, sync: "synced", busy: false, notice: null, username: null, refreshing: false, gen: 0 };
 const subs = new Set<() => void>();
 const update = (p: Partial<Account>) => ((acc = { ...acc, ...p }), subs.forEach((f) => f()));
 export const useAccount = () =>
@@ -205,7 +205,7 @@ async function pullLatest(): Promise<string | null> {
     // não busca enquanto houver alteração sem enviar: a versão da nuvem poderia sobrescrevê-la
     if (!(await syncer.flush())) return "Não consegui enviar suas últimas alterações (sem conexão?). Elas continuam salvas neste aparelho.";
     const doc = await remote.pull(session.userId);
-    if (doc && doc.at > getChangedAt()) bindStorage(userKey(session.userId), hydrate(doc.data), doc.at); // outro aparelho salvou depois
+    if (doc && doc.at > getChangedAt()) (bindStorage(userKey(session.userId), hydrate(doc.data), doc.at), update({ gen: acc.gen + 1 })); // outro aparelho salvou depois; gen refaz o editor aberto
     return null;
   } catch {
     return "Sem conexão: mostrando o que está salvo neste aparelho.";
@@ -227,6 +227,6 @@ export const syncNow = () => syncer?.flush() ?? Promise.resolve(true);
 
 // ao fechar ou esconder a aba, tenta enviar o que estiver pendente; ao voltar a rede, também
 if (typeof window !== "undefined") {
-  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && void syncer?.flush());
+  document.addEventListener("visibilitychange", () => void (document.visibilityState === "hidden" ? syncer?.flush() : pullLatest())); // ao voltar para o app, busca o que outro aparelho salvou
   window.addEventListener("online", () => void syncer?.flush());
 }
