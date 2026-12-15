@@ -54,6 +54,7 @@ function seed(): State {
     iraCourses: [],
     internship: { company: "", role: "", supervisor: "", start: "" },
     internLog: [],
+    syncBlocks: [],
     prefs: { weeklyGoal: 600 },
     ...migrateWorkspaces({}),
   };
@@ -150,11 +151,11 @@ export const removeSubject = (id: string) =>
     plan: s.plan.filter((x) => x.subjectId !== id),
   }));
 
-export function addPage(subjectId: string): string {
+export function addPage(subjectId: string, parent?: string): string {
   const id = uid();
   set((s) => {
     const color = s.subjects.find((x) => x.id === subjectId)?.color ?? "lilac";
-    const page: Page = { id, subjectId, title: "Sem título", tag: "Aula", icon: { kind: "emoji", value: "📄" }, cover: { kind: "color", value: color }, content: "", updatedAt: Date.now() };
+    const page: Page = { id, subjectId, title: "Sem título", tag: "Aula", icon: { kind: "emoji", value: "📄" }, cover: { kind: "color", value: color }, content: "", updatedAt: Date.now(), ...(parent ? { parent } : {}) };
     return { ...s, pages: [page, ...s.pages] };
   });
   return id;
@@ -162,6 +163,9 @@ export function addPage(subjectId: string): string {
 
 export const updatePage = (id: string, patch: Partial<Page>) =>
   set((s) => ({ ...s, pages: s.pages.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)) }));
+
+export const setSyncBlock = (id: string, html: string) =>
+  set((s) => ({ ...s, syncBlocks: s.syncBlocks.some((b) => b.id === id) ? s.syncBlocks.map((b) => (b.id === id ? { id, html } : b)) : [...s.syncBlocks, { id, html }] }));
 
 export const removePage = (id: string) => set((s) => ({ ...s, pages: s.pages.filter((p) => p.id !== id) }));
 

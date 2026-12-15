@@ -12,11 +12,12 @@ import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { Mathematics } from "@tiptap/extension-mathematics";
 import { Markdown } from "@tiptap/markdown";
 import { common, createLowlight } from "lowlight";
-import { removePage, updatePage, useStore } from "../store";
+import { addPage, removePage, uid, updatePage, useStore } from "../store";
 import { COLORS, type Nav, type Page } from "../types";
 import { ConfirmButton, IconView, Popover, coverStyle, readImage } from "../ui";
 import { Callout, Column, Columns, DetailsContent, DetailsSummary, PageRef, ToggleBlock, suggestionExtension, type Item } from "../editor/extensions";
-import { blockItems, norm } from "../editor/blocks";
+import { blockItems, matchItems, norm } from "../editor/blocks";
+import { Botao, Breadcrumb, Mermaid, SyncBlock, Tab, Tabs, Toc } from "../editor/nodes";
 import { MathDialog, SuggestMenu, type MathTarget } from "../editor/widgets";
 
 const lowlight = createLowlight(common);
@@ -45,8 +46,9 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
   navRef.current = nav;
   const pages = useStore((s) => s.pages);
   const subjects = useStore((s) => s.subjects);
-  const live = useRef({ pages, subjects });
-  live.current = { pages, subjects };
+  const syncBlocks = useStore((s) => s.syncBlocks);
+  const live = useRef({ pages, subjects, syncBlocks });
+  live.current = { pages, subjects, syncBlocks };
   const [menu, setMenu] = useState<MenuState | null>(null);
   const menuRef = useRef(menu);
   menuRef.current = menu;
@@ -59,7 +61,10 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
   /** Itens do menu: blocos ("/") ou páginas ("[["), filtrados pelo texto digitado. */
   const itemsFor = (kind: "slash" | "ref", query: string): Item[] => {
     const q = norm(query);
-    if (kind === "slash") return blockItems({ math: (k) => setMath({ kind: k, pos: null, latex: "" }) }).filter((i) => norm(i.label + " " + (i.hint ?? "")).includes(q));
+    if (kind === "slash") {
+      const syncs = live.current.syncBlocks.map((b) => ({ id: b.id, label: b.html.replace(/<[^>]+>/g, " ").trim().slice(0, 30) || "vazio" }));
+      return matchItems(blockItems({ math: (k) => setMath({ kind: k, pos: null, latex: "" }), subpage: () => addPage(page.subjectId, page.id), newSync: uid, syncs }), query);
+    }
     return live.current.pages
       .filter((p) => p.id !== page.id && norm(p.title).includes(q))
       .slice(0, 30)
@@ -112,6 +117,13 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
       Callout,
       Columns,
       Column,
+      Tabs,
+      Tab,
+      Toc,
+      Botao.configure({ nav: (r) => navRef.current(r) }),
+      SyncBlock,
+      Mermaid,
+      Breadcrumb.configure({ pageId: page.id, nav: (r) => navRef.current(r) }),
       PageRef.configure({ open: (id) => navRef.current({ name: "pagina", id }) }),
       suggestionExtension("slashMenu", "/", { items: () => [], render: suggestRender("slash") }),
       suggestionExtension("pageLinkMenu", "[[", { allowSpaces: true, items: () => [], render: suggestRender("ref") }),

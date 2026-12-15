@@ -15,9 +15,9 @@ export function SuggestMenu({ items, index, rect, onPick }: { items: Item[]; ind
     <div className="suggest" role="listbox" style={{ top, left: Math.min(rect.left, window.innerWidth - 260) }}>
       {items.length === 0 && <div className="suggest-empty">Nada encontrado</div>}
       {items.map((it, i) => (
-        <button key={it.label} ref={i === index ? active : null} role="option" aria-selected={i === index} className={i === index ? "on" : ""} onMouseDown={(e) => (e.preventDefault(), onPick(it))}>
+        <button key={i + it.label} ref={i === index ? active : null} role="option" aria-selected={i === index} className={i === index ? "on" : ""} onMouseDown={(e) => (e.preventDefault(), onPick(it))}>
           <b>{it.label}</b>
-          {it.hint && <span>{it.hint}</span>}
+          {(it.cmd || it.hint) && <span>{it.cmd ? "/" + it.cmd : it.hint}</span>}
         </button>
       ))}
     </div>

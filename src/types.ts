@@ -18,6 +18,8 @@ export type Page = {
   icon: Icon;
   cover: Cover;
   content: string; // HTML do editor
+  /** Subpágina: id da página-mãe (usado no breadcrumb). */
+  parent?: string;
   updatedAt: number;
 };
 
@@ -71,6 +73,9 @@ export type Star = { id: string; name: string; subjectId: string | null; at: num
 /** Disciplina na calculadora de IRA (UnB). free: módulo livre (fora da MP). planned: ainda não cursada, só simulação. */
 export type IraCourse = { id: string; name: string; mention: "SS" | "MS" | "MM" | "MI" | "II" | "SR"; credits: number; semester: number; free?: boolean; planned?: boolean };
 
+/** Bloco sincronizado: o mesmo conteúdo (HTML) aparece em várias páginas. */
+export type SyncBlock = { id: string; html: string };
+
 /** Estágio: dados do contrato. start: yyyy-mm-dd. */
 export type Internship = { company: string; role: string; supervisor: string; start: string };
 /** Registro do diário de estágio. day: yyyy-mm-dd. done só vale para tarefas. */
@@ -122,6 +127,7 @@ export type State = {
   iraCourses: IraCourse[];
   internship: Internship;
   internLog: InternEntry[];
+  syncBlocks: SyncBlock[];
   workspaces: Workspace[];
   activeWorkspace: string;
 };
