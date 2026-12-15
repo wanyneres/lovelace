@@ -131,6 +131,9 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
       Markdown,
     ],
     editorProps: {
+      // deixa espaço embaixo para o cursor não ficar atrás da barra de abas (celular)
+      scrollMargin: { top: 20, bottom: 130, left: 0, right: 0 },
+      scrollThreshold: { top: 20, bottom: 130, left: 0, right: 0 },
       handlePaste: (_v, e) => takeImages(e.clipboardData?.files),
       handleDrop: (_v, e) => takeImages((e as globalThis.DragEvent).dataTransfer?.files),
     },
@@ -335,7 +338,7 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
           )}
           {editor.isActive("table") && (
             <>
-              {tb("+ linha", false, () => editor.chain().focus().addRowAfter().run())}
+              {tb("+ linha", false, () => editor.chain().focus().addRowAfter().scrollIntoView().run())}
               {tb("+ coluna", false, () => editor.chain().focus().addColumnAfter().run())}
               {tb("− linha", false, () => editor.chain().focus().deleteRow().run())}
               {tb("− coluna", false, () => editor.chain().focus().deleteColumn().run())}

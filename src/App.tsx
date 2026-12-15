@@ -48,6 +48,9 @@ function AppShell() {
   const subjects = useStore((s) => s.subjects);
   const pages = useStore((s) => s.pages);
   const [route, setRoute] = useState<Route>({ name: "hoje" });
+  // preferência só deste aparelho: não vai para a conta
+  const [noSide, setNoSide] = useState(() => localStorage.getItem("estudo:noside") === "1");
+  const toggleSide = () => setNoSide((v) => (localStorage.setItem("estudo:noside", v ? "0" : "1"), !v));
   const nav: Nav = (r) => setRoute(r);
   const workspaces = useStore((s) => s.workspaces);
   const active = useStore(activeOf);
@@ -70,7 +73,10 @@ function AppShell() {
   const is = (n: Route["name"]) => route.name === n;
 
   return (
-    <div className="app">
+    <div className={"app" + (noSide ? " noside" : "")}>
+      <button className="side-toggle" aria-label={noSide ? "Mostrar barra lateral" : "Esconder barra lateral"} title={noSide ? "Mostrar barra lateral" : "Esconder barra lateral"} onClick={toggleSide}>
+        {noSide ? "☰" : "‹"}
+      </button>
       <div className="wall" style={{ background: wallpaperCss(wall), filter: wall.blur ? `blur(${wall.blur}px)` : undefined, transform: wall.blur ? "scale(1.08)" : undefined }} />
       <div className="wall-veil" style={{ opacity: wall.dim }} />
       <aside className="side">
