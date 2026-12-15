@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { isoDay } from "./insights";
+import { KINDS } from "./estagio";
 import { migrateWorkspaces } from "./looks";
-import { COLORS, type ClassBlock, type Exam, type Exercise, type InternEntry, type Internship, type IraCourse, type Look, type Page, type PlanItem, type Prefs, type Semester, type Star, type State, type Status, type Task, type WidgetCfg, type Workspace } from "./types";
+import { COLORS, type ClassBlock, type Exam, type Exercise, INTERN_SUBJECT, type InternEntry, type InternProject, type Internship, type IraCourse, type Look, type Page, type PlanItem, type Prefs, type Semester, type Star, type State, type Status, type Task, type WidgetCfg, type Workspace } from "./types";
 
 // shortcut: persistência em localStorage (≈5 MB), upgrade para SQLite/arquivos quando passar disso.
 const KEY = "estudo:v1";
@@ -52,8 +53,9 @@ function seed(): State {
     exercises: [],
     stars: [],
     iraCourses: [],
-    internship: { company: "", role: "", supervisor: "", start: "" },
+    internship: { company: "", role: "", supervisor: "", start: "", end: "" },
     internLog: [],
+    internProjects: [],
     syncBlocks: [],
     prefs: { weeklyGoal: 600 },
     ...migrateWorkspaces({}),
@@ -66,7 +68,7 @@ export function hydrate(saved: unknown): State {
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return base;
   const sv = saved as Partial<State> & { prefs?: Partial<Prefs> };
   // `prefs` e `semester` são mesclados campo a campo; tema e fonte antigos (em `prefs`) viram o primeiro espaço de trabalho.
-  return { ...base, ...sv, prefs: { ...base.prefs, ...sv.prefs }, semester: { ...base.semester, ...sv.semester }, ...migrateWorkspaces(sv as Parameters<typeof migrateWorkspaces>[0]) };
+  return { ...base, ...sv, internship: { ...base.internship, ...sv.internship }, prefs: { ...base.prefs, ...sv.prefs }, semester: { ...base.semester, ...sv.semester }, ...migrateWorkspaces(sv as Parameters<typeof migrateWorkspaces>[0]) };
 }
 
 /** Cópia salva neste aparelho: o estado e o momento (ms) da última alteração. */
@@ -275,14 +277,47 @@ export const addIraCourse = (c: Omit<IraCourse, "id">) => set((s) => ({ ...s, ir
 export const updateIraCourse = (id: string, p: Partial<Omit<IraCourse, "id">>) =>
   set((s) => ({ ...s, iraCourses: s.iraCourses.map((x) => (x.id === id ? { id, ...cleanIra({ ...x, ...p }) } : x)) }));
 export const setInternship = (p: Partial<Internship>) => set((s) => ({ ...s, internship: { ...s.internship, ...p } }));
-export const addInternEntry = (e: Omit<InternEntry, "id" | "day"> & { day?: string }) => {
-  const text = e.text.trim().slice(0, 500);
+
+const cleanMinutes = (n?: number) => (n && n > 0 ? Math.min(1440, Math.floor(n)) : undefined);
+export const addInternEntry = (e: Omit<InternEntry, "id" | "day" | "pageId"> & { day?: string }) => {
+  const text = e.text.trim().slice(0, 120);
   if (!text) return;
-  const tech = e.tech?.trim().slice(0, 40);
-  set((s) => ({ ...s, internLog: [...s.internLog, { id: uid(), day: e.day || isoDay(new Date()), kind: e.kind, text, ...(tech ? { tech } : {}) }] }));
+  const tech = e.tech?.trim().slice(0, 80);
+  const entry: InternEntry = { ...e, id: uid(), day: e.day || isoDay(new Date()), text, tech: tech || undefined, minutes: cleanMinutes(e.minutes), ...(e.kind === "tarefa" ? { status: e.status ?? "aberta" } : {}) };
+  set((s) => ({ ...s, internLog: [...s.internLog, entry] }));
 };
-export const toggleInternDone = (id: string) => set((s) => ({ ...s, internLog: s.internLog.map((x) => (x.id === id ? { ...x, done: !x.done } : x)) }));
-export const removeInternEntry = (id: string) => set((s) => ({ ...s, internLog: s.internLog.filter((x) => x.id !== id) }));
+export const updateInternEntry = (id: string, p: Partial<Omit<InternEntry, "id">>) =>
+  set((s) => ({
+    ...s,
+    internLog: s.internLog.map((x) => (x.id === id ? { ...x, ...p, ...("text" in p ? { text: (p.text ?? "").slice(0, 120) } : {}), ...("minutes" in p ? { minutes: cleanMinutes(p.minutes) } : {}) } : x)),
+  }));
+/** Abre (criando na primeira vez) a página do registro: um editor de blocos na "matéria" do estágio. Devolve o id da página. */
+export function openInternPage(id: string): string | null {
+  const e = state.internLog.find((x) => x.id === id);
+  if (!e) return null;
+  if (e.pageId && state.pages.some((p) => p.id === e.pageId)) return e.pageId;
+  const k = KINDS.find((x) => x.id === e.kind) ?? KINDS[0];
+  const pid = addPage(INTERN_SUBJECT);
+  updatePage(pid, { title: e.text, tag: k.label, icon: { kind: "emoji", value: k.icon } });
+  updateInternEntry(id, { pageId: pid });
+  return pid;
+}
+const blankPage = (html: string) => html.replace(/<p>(<br[^>]*>)?<\/p>/g, "").trim() === "";
+/** Apaga o registro. A página dele só vai junto se estiver vazia ou se `withPage` (quando o usuário já confirmou). */
+export const removeInternEntry = (id: string, withPage = false) =>
+  set((s) => {
+    const e = s.internLog.find((x) => x.id === id);
+    const drop = e?.pageId && s.pages.find((p) => p.id === e.pageId && (withPage || blankPage(p.content))) ? e.pageId : null;
+    return { ...s, internLog: s.internLog.filter((x) => x.id !== id), pages: drop ? s.pages.filter((p) => p.id !== drop) : s.pages };
+  });
+export const addInternProject = (name: string) => {
+  const n = name.trim().slice(0, 80);
+  if (n) set((s) => ({ ...s, internProjects: [...s.internProjects, { id: uid(), name: n }] }));
+};
+export const updateInternProject = (id: string, p: Partial<Omit<InternProject, "id">>) =>
+  set((s) => ({ ...s, internProjects: s.internProjects.map((x) => (x.id === id ? { ...x, ...p, ...("name" in p ? { name: (p.name ?? "").slice(0, 80) } : {}) } : x)) }));
+export const removeInternProject = (id: string) =>
+  set((s) => ({ ...s, internProjects: s.internProjects.filter((x) => x.id !== id), internLog: s.internLog.map((e) => (e.projectId === id ? { ...e, projectId: undefined } : e)) }));
 export const removeIraCourse = (id: string) => set((s) => ({ ...s, iraCourses: s.iraCourses.filter((x) => x.id !== id) }));
 
 export const addClass = (b: Omit<ClassBlock, "id">) => set((s) => ({ ...s, classes: [...s.classes, { ...b, id: uid() }] }));

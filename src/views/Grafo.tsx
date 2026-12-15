@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useStore } from "../store";
 import { buildGraph, neighborsOf, tick, type GNode } from "../graph";
-import type { Nav } from "../types";
+import { INTERN_SUBJECT, type Nav } from "../types";
 
 type View = { x: number; y: number; k: number };
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const KIND_LABEL = { subject: "Matéria", page: "Página", tag: "Tag" } as const;
 
 export default function Grafo({ nav }: { nav: Nav }) {
-  const pages = useStore((s) => s.pages);
+  const allPages = useStore((s) => s.pages);
+  const pages = useMemo(() => allPages.filter((p) => p.subjectId !== INTERN_SUBJECT), [allPages]);
   const subjects = useStore((s) => s.subjects);
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);

@@ -76,11 +76,20 @@ export type IraCourse = { id: string; name: string; mention: "SS" | "MS" | "MM" 
 /** Bloco sincronizado: o mesmo conteúdo (HTML) aparece em várias páginas. */
 export type SyncBlock = { id: string; html: string };
 
-/** Estágio: dados do contrato. start: yyyy-mm-dd. */
-export type Internship = { company: string; role: string; supervisor: string; start: string };
-/** Registro do diário de estágio. day: yyyy-mm-dd. done só vale para tarefas. */
-export type InternKind = "tarefa" | "aprendizado" | "feedback" | "reuniao";
-export type InternEntry = { id: string; day: string; kind: InternKind; text: string; tech?: string; done?: boolean };
+/** Id "matéria" das páginas do diário de estágio (não existe em `subjects`, então elas não aparecem nas matérias). */
+export const INTERN_SUBJECT = "__estagio";
+
+/** Estágio: dados do contrato. start e end (término previsto): yyyy-mm-dd, "" se não informado. */
+export type Internship = { company: string; role: string; supervisor: string; start: string; end: string };
+export type InternKind = "tarefa" | "aprendizado" | "feedback" | "reuniao" | "bug" | "insight" | "duvida" | "conquista" | "experimento" | "bloqueio" | "codereview" | "documentacao" | "reflexao" | "treinamento";
+export type InternStatus = "aberta" | "andamento" | "concluida";
+/**
+ * Registro do diário de estágio. text: título. day: yyyy-mm-dd. tech: tecnologias separadas por vírgula.
+ * status/due só valem para tarefas (done é o formato antigo: true = concluída). pageId: página (editor de blocos) do registro, criada ao abrir.
+ */
+export type InternEntry = { id: string; day: string; kind: InternKind; text: string; tech?: string; done?: boolean; status?: InternStatus; due?: string; minutes?: number; difficulty?: 1 | 2 | 3; projectId?: string; pageId?: string };
+export type InternProject = { id: string; name: string; done?: boolean };
+export type EstagioTab = "visao" | "diario" | "tarefas" | "projetos" | "calendario";
 
 export type FontKey = "Geist" | "Nunito" | "Quicksand" | "Poppins" | "Lora" | "Atkinson" | "Caveat";
 /** weeklyGoal: meta de estudo por semana, em minutos. */
@@ -127,6 +136,7 @@ export type State = {
   iraCourses: IraCourse[];
   internship: Internship;
   internLog: InternEntry[];
+  internProjects: InternProject[];
   syncBlocks: SyncBlock[];
   workspaces: Workspace[];
   activeWorkspace: string;
@@ -146,6 +156,6 @@ export type Route =
   | { name: "constelacao" }
   | { name: "lacunas" }
   | { name: "ira" }
-  | { name: "estagio" }
+  | { name: "estagio"; tab?: EstagioTab }
   | { name: "aparencia" };
 export type Nav = (r: Route) => void;

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { fmtMin, isoDay } from "../insights";
 import { addExercises, removeExercise, useStore } from "../store";
-import type { ColorKey } from "../types";
+import { INTERN_SUBJECT, type ColorKey } from "../types";
 import { RANGES, wrapped, type Bucket, type Range } from "../wrapped";
 
 const WEEKDAYS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
@@ -71,7 +71,8 @@ function Donut({ parts, total }: { parts: { color: string; pct: number; label: s
 export default function Wrapped() {
   const logs = useStore((s) => s.logs);
   const exercises = useStore((s) => s.exercises);
-  const pages = useStore((s) => s.pages);
+  const allPages = useStore((s) => s.pages);
+  const pages = useMemo(() => allPages.filter((p) => p.subjectId !== INTERN_SUBJECT), [allPages]);
   const subjects = useStore((s) => s.subjects);
   const semester = useStore((s) => s.semester);
   const [range, setRange] = useState<Range>("30d");

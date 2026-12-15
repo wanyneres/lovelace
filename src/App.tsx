@@ -18,7 +18,7 @@ import Wrapped from "./views/Wrapped";
 import Constelacao from "./views/Constelacao";
 import Lacunas from "./views/Lacunas";
 import Ira from "./views/Ira";
-import Estagio from "./views/Estagio";
+import Estagio from "./views/estagio/Estagio";
 import SqlPlayground from "./views/SqlPlayground";
 import JustStart from "./views/JustStart";
 import Materia from "./views/Materia";
@@ -161,7 +161,7 @@ function AppShell() {
         {route.name === "constelacao" && <Constelacao />}
         {route.name === "lacunas" && <Lacunas nav={nav} />}
         {route.name === "ira" && <Ira />}
-        {route.name === "estagio" && <Estagio />}
+        {route.name === "estagio" && <Estagio key={route.tab ?? "-"} nav={nav} initial={route.tab} />}
         {route.name === "aparencia" && <Aparencia />}
       </main>
 

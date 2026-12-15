@@ -13,7 +13,7 @@ import { Mathematics } from "@tiptap/extension-mathematics";
 import { Markdown } from "@tiptap/markdown";
 import { common, createLowlight } from "lowlight";
 import { addPage, removePage, uid, updatePage, useStore } from "../store";
-import { COLORS, type Nav, type Page } from "../types";
+import { COLORS, INTERN_SUBJECT, type Nav, type Page } from "../types";
 import { ConfirmButton, IconView, Popover, coverStyle, readImage } from "../ui";
 import { Callout, Column, Columns, DetailsContent, DetailsSummary, PageRef, ToggleBlock, suggestionExtension, type Item } from "../editor/extensions";
 import { blockItems, matchItems, norm } from "../editor/blocks";
@@ -38,6 +38,7 @@ export default function PageView({ id, nav }: { id: string; nav: Nav }) {
 
 function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
   const subject = useStore((s) => s.subjects.find((x) => x.id === page.subjectId));
+  const intern = page.subjectId === INTERN_SUBJECT;
   const [pop, setPop] = useState<null | "cover" | "icon">(null);
   const timer = useRef<number | undefined>(undefined);
   const latest = useRef(page.content);
@@ -226,14 +227,14 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
   return (
     <div className="page">
       <div className="crumbs">
-        <button className="ghost" onClick={() => subject && nav({ name: "materia", id: subject.id, view: "galeria" })}>
-          ← {subject?.name ?? "Matérias"}
+        <button className="ghost" onClick={() => (intern ? nav({ name: "estagio", tab: "diario" }) : subject && nav({ name: "materia", id: subject.id, view: "galeria" }))}>
+          ← {intern ? "Estágio" : (subject?.name ?? "Matérias")}
         </button>
         <ConfirmButton
           label="Excluir página"
           onConfirm={() => {
             removePage(page.id);
-            nav(subject ? { name: "materia", id: subject.id, view: "galeria" } : { name: "hoje" });
+            nav(intern ? { name: "estagio", tab: "diario" } : subject ? { name: "materia", id: subject.id, view: "galeria" } : { name: "hoje" });
           }}
         />
       </div>
