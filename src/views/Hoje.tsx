@@ -47,6 +47,7 @@ export default function Hoje({ nav }: { nav: Nav }) {
   const sessions = useMemo(() => plan.filter((p) => p.date === isoDay(now)).sort((a, b) => a.start - b.start), [plan, now]);
   const dueTasks = tasks.filter((t) => t.status !== "done" && t.due && t.due <= today).sort((a, b) => a.due!.localeCompare(b.due!));
 
+  const nickname = useStore((s) => s.profile.nickname.trim());
   const greeting = now.getHours() < 12 ? "Bom dia" : now.getHours() < 18 ? "Boa tarde" : "Boa noite";
   const hero = recos[0];
   const rest = recos.slice(1);
@@ -208,7 +209,7 @@ export default function Hoje({ nav }: { nav: Nav }) {
     <div className="stack">
       <header className="mhead">
         <div>
-          <h1>{greeting}!</h1>
+          <h1>{greeting}{nickname && `, ${nickname}`}!</h1>
           <p className="sub">{now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
         {days > 0 && <span className="chip c-butter">🔥 {days} {days === 1 ? "dia seguido" : "dias seguidos"}</span>}

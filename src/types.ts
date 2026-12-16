@@ -121,7 +121,11 @@ export type WidgetCfg = { id: WidgetId; hidden?: boolean; wide?: boolean };
 /** Espaço de trabalho: aparência + organização do Painel. Os dados (matérias, páginas…) são compartilhados. */
 export type Workspace = { id: string; name: string; emoji: string; look: Look; widgets: WidgetCfg[] };
 
+/** Perfil do usuário. photo: data URL (JPEG pequeno) ou "". */
+export type Profile = { photo: string; name: string; nickname: string; birthday: string; city: string; pronouns: string; bio: string; university: string; course: string; term: string; graduation: string; interests: string; interning: boolean; github: string; linkedin: string; site: string };
+
 export type State = {
+  profile: Profile;
   subjects: Subject[];
   pages: Page[];
   tasks: Task[];
@@ -157,5 +161,6 @@ export type Route =
   | { name: "lacunas" }
   | { name: "ira" }
   | { name: "estagio"; tab?: EstagioTab }
+  | { name: "perfil" }
   | { name: "aparencia" };
 export type Nav = (r: Route) => void;

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { isoDay } from "./insights";
 import { KINDS } from "./estagio";
 import { migrateWorkspaces } from "./looks";
-import { COLORS, type ClassBlock, type Exam, type Exercise, INTERN_SUBJECT, type InternEntry, type InternProject, type Internship, type IraCourse, type Look, type Page, type PlanItem, type Prefs, type Semester, type Star, type State, type Status, type Task, type WidgetCfg, type Workspace } from "./types";
+import { COLORS, type ClassBlock, type Exam, type Exercise, INTERN_SUBJECT, type InternEntry, type InternProject, type Internship, type IraCourse, type Look, type Page, type PlanItem, type Prefs, type Profile, type Semester, type Star, type State, type Status, type Task, type WidgetCfg, type Workspace } from "./types";
 
 // shortcut: persistência em localStorage (≈5 MB), upgrade para SQLite/arquivos quando passar disso.
 const KEY = "estudo:v1";
@@ -57,6 +57,7 @@ function seed(): State {
     internLog: [],
     internProjects: [],
     syncBlocks: [],
+    profile: { photo: "", name: "", nickname: "", birthday: "", city: "", pronouns: "", bio: "", university: "", course: "", term: "", graduation: "", interests: "", interning: false, github: "", linkedin: "", site: "" },
     prefs: { weeklyGoal: 600 },
     ...migrateWorkspaces({}),
   };
@@ -68,7 +69,7 @@ export function hydrate(saved: unknown): State {
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return base;
   const sv = saved as Partial<State> & { prefs?: Partial<Prefs> };
   // `prefs` e `semester` são mesclados campo a campo; tema e fonte antigos (em `prefs`) viram o primeiro espaço de trabalho.
-  return { ...base, ...sv, internship: { ...base.internship, ...sv.internship }, prefs: { ...base.prefs, ...sv.prefs }, semester: { ...base.semester, ...sv.semester }, ...migrateWorkspaces(sv as Parameters<typeof migrateWorkspaces>[0]) };
+  return { ...base, ...sv, internship: { ...base.internship, ...sv.internship }, profile: { ...base.profile, ...sv.profile }, prefs: { ...base.prefs, ...sv.prefs }, semester: { ...base.semester, ...sv.semester }, ...migrateWorkspaces(sv as Parameters<typeof migrateWorkspaces>[0]) };
 }
 
 /** Cópia salva neste aparelho: o estado e o momento (ms) da última alteração. */
@@ -276,6 +277,7 @@ const cleanIra = (c: Omit<IraCourse, "id">): Omit<IraCourse, "id"> => ({ ...c, n
 export const addIraCourse = (c: Omit<IraCourse, "id">) => set((s) => ({ ...s, iraCourses: [...s.iraCourses, { ...cleanIra(c), id: uid() }] }));
 export const updateIraCourse = (id: string, p: Partial<Omit<IraCourse, "id">>) =>
   set((s) => ({ ...s, iraCourses: s.iraCourses.map((x) => (x.id === id ? { id, ...cleanIra({ ...x, ...p }) } : x)) }));
+export const setProfile = (profile: Profile) => set((s) => ({ ...s, profile }));
 export const setInternship = (p: Partial<Internship>) => set((s) => ({ ...s, internship: { ...s.internship, ...p } }));
 
 const cleanMinutes = (n?: number) => (n && n > 0 ? Math.min(1440, Math.floor(n)) : undefined);

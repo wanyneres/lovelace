@@ -24,6 +24,7 @@ import JustStart from "./views/JustStart";
 import Materia from "./views/Materia";
 import Materias from "./views/Materias";
 import PageView from "./views/Pagina";
+import Perfil from "./views/Perfil";
 
 export default function App() {
   const account = useAccount();
@@ -123,8 +124,8 @@ function AppShell() {
           <button className={is("wrapped") ? "on" : ""} onClick={() => nav({ name: "wrapped" })}>
             <i className="c-rose">{ico("📊", "W")}</i> Meu Wrapped
           </button>
-          <button className={is("aparencia") ? "on" : ""} onClick={() => nav({ name: "aparencia" })}>
-            <i className="c-peach">{ico("🎨", "A")}</i> Aparência
+          <button className={is("perfil") || is("aparencia") ? "on" : ""} onClick={() => nav({ name: "perfil" })}>
+            <i className="nav-gear" aria-hidden="true">⚙️</i> Configurações
           </button>
         </nav>
         <div className="nav">
@@ -154,6 +155,12 @@ function AppShell() {
       </aside>
 
       <main className="main">
+        {(is("perfil") || is("aparencia")) && (
+          <div className="seg config-tabs" role="tablist" aria-label="Configurações">
+            <button role="tab" aria-selected={is("perfil")} className={is("perfil") ? "on" : ""} onClick={() => nav({ name: "perfil" })}>🐰 Meu perfil</button>
+            <button role="tab" aria-selected={is("aparencia")} className={is("aparencia") ? "on" : ""} onClick={() => nav({ name: "aparencia" })}>🎨 Aparência</button>
+          </div>
+        )}
         {route.name === "hoje" && <Hoje nav={nav} />}
         {route.name === "materias" && <Materias nav={nav} />}
         {route.name === "materia" && <Materia key={route.id} id={route.id} view={route.view} nav={nav} />}
@@ -169,6 +176,7 @@ function AppShell() {
         {route.name === "ira" && <Ira />}
         {route.name === "estagio" && <Estagio key={route.tab ?? "-"} nav={nav} initial={route.tab} />}
         {route.name === "aparencia" && <Aparencia />}
+        {route.name === "perfil" && <Perfil key={account.gen} />}
       </main>
 
       <nav className="tabbar">
@@ -179,10 +187,10 @@ function AppShell() {
             ["grafo", "Cérebro", "sky", "🧠"],
             ["planejador", "Planejar", "butter", "🗓"],
             ["sql", "SQL", "mint", "🗄"],
-            ["aparencia", "Aparência", "peach", "🎨"],
+            ["perfil", "Ajustes", "peach", "⚙️"],
           ] as const
         ).map(([n, label, c, e]) => (
-          <button key={n} className={is(n) || (n === "planejador" && is("grade")) || (n === "materias" && activeSubject) ? "on" : ""} onClick={() => nav({ name: n })}>
+          <button key={n} className={is(n) || (n === "perfil" && is("aparencia")) || (n === "planejador" && is("grade")) || (n === "materias" && activeSubject) ? "on" : ""} onClick={() => nav({ name: n })}>
             <i className={`c-${c}`}>{ico(e, label[0])}</i>
             {label}
           </button>

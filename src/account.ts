@@ -166,6 +166,22 @@ export async function setNewPassword(password: string): Promise<string | null> {
   });
 }
 
+/** Troca a senha da conta logada, conferindo a atual antes. Devolve erro, ou null. */
+export async function changePassword(current: string, next: string): Promise<string | null> {
+  if (!remote || !session) return "Entre na conta primeiro.";
+  const bad = checkPassword(next);
+  if (!bad.ok) return `A senha precisa ter: ${bad.failed.join(", ").toLowerCase()}.`;
+  return guarded(async () => {
+    try {
+      await remote!.signIn(session!.email, current);
+    } catch (e) {
+      if (/invalid login/i.test(msgOf(e))) throw new UserError("A senha atual está incorreta.");
+      throw e;
+    }
+    await remote!.updatePassword(next);
+  });
+}
+
 /** Desiste da troca de senha e volta ao login. */
 export async function cancelRecovery() {
   await remote?.signOut().catch(() => undefined);
