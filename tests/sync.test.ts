@@ -1,15 +1,8 @@
 // Rodar: npm test
 import assert from "node:assert/strict";
 import { checkPassword } from "../src/password.ts";
-import { createSyncer, friendlyAuthError, reconcile, type SyncStatus, type Timers } from "../src/syncCore.ts";
+import { createSyncer, friendlyAuthError, type SyncStatus, type Timers } from "../src/syncCore.ts";
 
-// ---- reconcile ----
-assert.equal(reconcile(null, null), "fresh");
-assert.equal(reconcile({ at: 5 }, null), "push-local"); // conta nova com dados deste aparelho
-assert.equal(reconcile(null, { at: 5 }), "use-remote"); // aparelho novo: baixa tudo
-assert.equal(reconcile({ at: 10 }, { at: 5 }), "push-local"); // alterou offline depois do último envio
-assert.equal(reconcile({ at: 5 }, { at: 10 }), "use-remote"); // outro aparelho salvou depois
-assert.equal(reconcile({ at: 7 }, { at: 7 }), "use-remote");
 
 // ---- syncer com relógio manual ----
 function manual() {

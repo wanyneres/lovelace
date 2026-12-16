@@ -69,8 +69,11 @@ export const fakeRemote: Remote = {
   async pull(id) {
     return read(`estudo:fake:data:${id}`, null);
   },
-  async push(id, data, at) {
+  async push(id, data, at, base) {
     if (localStorage.getItem("estudo:fake:offline") === "1") throw new Error("Failed to fetch");
+    const cur = read<{ at: number } | null>(`estudo:fake:data:${id}`, null);
+    if ((cur ? cur.at : null) !== base) return false;
     write(`estudo:fake:data:${id}`, { data, at });
+    return true;
   },
 };

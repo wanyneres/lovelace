@@ -1,19 +1,5 @@
 // Regras de sincronização (puras, sem rede nem DOM): decidir quem vence no login, adiar e repetir envios, traduzir erros.
 
-export type Snap = { at: number };
-export type Decision = "fresh" | "push-local" | "use-remote" | "use-local";
-
-/**
- * Login: compara a cópia deste aparelho com a da nuvem.
- * `at` = momento (ms) da última alteração feita pelo usuário. Se o aparelho tem alteração mais nova que a nuvem
- * (feita offline), ela é enviada; senão a nuvem vence. Empate = nuvem.
- */
-export function reconcile(local: Snap | null, remote: Snap | null): Decision {
-  if (!remote) return local ? "push-local" : "fresh";
-  if (!local) return "use-remote";
-  return local.at > remote.at ? "push-local" : "use-remote";
-}
-
 export type SyncStatus = "synced" | "pending" | "syncing" | "error";
 export type Timers = { set: (fn: () => void, ms: number) => unknown; clear: (h: unknown) => void };
 const realTimers: Timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };

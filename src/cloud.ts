@@ -21,7 +21,8 @@ export interface Remote {
   /** Define a nova senha da sessão aberta pelo link de recuperação. */
   updatePassword(password: string): Promise<Session>;
   pull(userId: string): Promise<Doc | null>;
-  push(userId: string, data: unknown, at: number): Promise<void>;
+  /** Grava só se a nuvem ainda está na versão `base` (null = ainda não existe). false = outro aparelho gravou antes. */
+  push(userId: string, data: unknown, at: number, base: number | null): Promise<boolean>;
 }
 
 // A página aberta pelo link do e-mail traz `type=recovery` no endereço; o cliente do Supabase apaga isso ao ler, então guardamos antes.
@@ -95,9 +96,17 @@ function supabaseRemote(client: SupabaseClient): Remote {
       if (error) throw error;
       return data ? { data: data.data, at: Number(data.client_updated_at) } : null;
     },
-    async push(userId, data, at) {
-      const { error } = await client.from("user_data").upsert({ user_id: userId, data, client_updated_at: at, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    async push(userId, data, at, base) {
+      const row = { data, client_updated_at: at, updated_at: new Date().toISOString() };
+      if (base === null) {
+        const { error } = await client.from("user_data").insert({ user_id: userId, ...row });
+        if (error?.code === "23505") return false; // a linha já existe
+        if (error) throw error;
+        return true;
+      }
+      const { data: rows, error } = await client.from("user_data").update(row).eq("user_id", userId).eq("client_updated_at", base).select("user_id");
       if (error) throw error;
+      return rows.length > 0;
     },
   };
 }

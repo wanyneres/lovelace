@@ -112,6 +112,7 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
     };
   };
 
+  const unsaved = useRef(false);
   const editor = useEditor({
     shouldRerenderOnTransaction: true,
     extensions: [
@@ -159,8 +160,9 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
     content: page.content,
     onUpdate: ({ editor }) => {
       latest.current = editor.getHTML();
+      unsaved.current = true;
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => updatePage(page.id, { content: latest.current }), 400);
+      timer.current = window.setTimeout(() => ((unsaved.current = false), updatePage(page.id, { content: latest.current })), 400);
     },
   });
 
@@ -170,7 +172,8 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
   useEffect(
     () => () => {
       window.clearTimeout(timer.current);
-      if (latest.current !== page.content) updatePage(page.id, { content: latest.current });
+      // só o que ainda não foi gravado: regravar sempre passaria por cima do que chegou da nuvem
+      if (unsaved.current) updatePage(page.id, { content: latest.current });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],

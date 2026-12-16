@@ -4,7 +4,9 @@ import { loadRemote, openedByRecoveryLink, recoveryLinkFailed, type Remote, type
 import { checkPassword } from "./password";
 import { classifyLogin, normalizeUsername, validateUsername } from "./identity";
 import { bindStorage, clearCache, freshState, getChangedAt, getState, hydrate, onLocalChange, readCache } from "./store";
-import { createSyncer, friendlyAuthError, reconcile, type SyncStatus } from "./syncCore";
+import { createSyncer, friendlyAuthError, type SyncStatus } from "./syncCore";
+import { createDocSync } from "./docSync";
+import type { State } from "./types";
 
 /** loading: descobrindo se há sessão · anon: precisa entrar · signed: logado · local: sem contas (sem .env), dados só neste aparelho. */
 export type Account = { phase: "loading" | "anon" | "recovery" | "signed" | "local"; email: string | null; sync: SyncStatus; busy: boolean; notice: string | null; username: string | null; refreshing: boolean; gen: number };
@@ -47,7 +49,41 @@ export async function initAccount() {
   }
 }
 
-/** Carrega os dados da pessoa (nuvem ou cópia do aparelho, o que for mais novo) e liga a sincronização. */
+function makeDocSync(r: Remote, userId: string) {
+  const k = userKey(userId);
+  return createDocSync<State>(
+    { pull: () => r.pull(userId), push: (data, at, base) => r.push(userId, data, at, base) },
+    {
+      get: () => ({ state: getState(), at: getChangedAt() }),
+      set: (state, at) => {
+        if (session?.userId !== userId) return; // saiu da conta no meio de um envio
+        bindStorage(k, state, at);
+        update({ gen: acc.gen + 1 }); // refaz o editor aberto com o que chegou
+      },
+      loadBase: () => {
+        try {
+          return JSON.parse(localStorage.getItem(k + ":base") ?? "null");
+        } catch {
+          return null;
+        }
+      },
+      saveBase: (b) => {
+        if (session?.userId !== userId) return;
+        try {
+          if (b) localStorage.setItem(k + ":base", JSON.stringify(b));
+          else localStorage.removeItem(k + ":base");
+        } catch {
+          localStorage.removeItem(k + ":base"); // sem espaço: melhor sem base (mescla somando) do que com uma base velha
+        }
+      },
+      hydrate,
+      now: Date.now,
+    },
+  );
+}
+let docSync: ReturnType<typeof makeDocSync> | null = null;
+
+/** Carrega os dados da pessoa (cópia do aparelho + nuvem, mescladas) e liga a sincronização. */
 async function enter(s: Session) {
   const r = remote!;
   const k = userKey(s.userId);
@@ -62,32 +98,28 @@ async function enter(s: Session) {
   }
   if (offline && !local) throw new Error("Sem conexão com a internet. Conecte-se para entrar pela primeira vez neste aparelho.");
 
-  let decision = offline ? "use-local" : reconcile(local && { at: local.at }, doc && { at: doc.at });
   let state = local?.state ?? freshState();
   let at = local?.at ?? 0;
   let importedLegacy = false;
-  if (decision === "use-remote" && doc) ((state = hydrate(doc.data)), (at = doc.at));
-  if (decision === "fresh") {
+  if (!local && !doc) {
     const legacy = readCache(LEGACY_KEY);
     importedLegacy = !!legacy && confirm("Encontrei dados salvos neste aparelho de antes das contas. Importar para esta conta?");
     state = importedLegacy ? legacy!.state : freshState();
     at = Date.now();
   }
+  if (!local) clearCache(k); // uma base antiga sem a cópia correspondente não vale nada
 
   session = s;
   bindStorage(k, state, at);
+  const ds = (docSync = makeDocSync(r, s.userId));
+  const needsPush = offline ? ds.dirty() : await ds.pull();
   syncer?.stop();
   stopListening?.();
-  syncer = createSyncer({
-    delay: 1500,
-    retry: 15000,
-    onStatus: (sync) => update({ sync }),
-    push: () => r.push(s.userId, getState(), getChangedAt()),
-  });
+  syncer = createSyncer({ delay: 1500, retry: 15000, onStatus: (sync) => update({ sync }), push: () => ds.push() });
   stopListening = onLocalChange(() => syncer?.schedule());
   update({ phase: "signed", email: s.email, sync: "synced", username: null });
   r.getUsername(s.userId).then((username) => session?.userId === s.userId && update({ username }), () => undefined); // opcional: se falhar, só não mostra
-  if (decision === "push-local" || decision === "fresh") {
+  if (needsPush) {
     syncer.schedule(0);
     if (importedLegacy) void syncer.flush().then((ok) => ok && clearCache(LEGACY_KEY)); // só apaga a cópia antiga depois de estar na nuvem
   }
@@ -198,7 +230,7 @@ export async function signOut(): Promise<string | null> {
     if (!sent && !confirm("Não consegui enviar suas últimas alterações (sem conexão?). Se sair agora, elas serão perdidas. Sair mesmo assim?")) return "Cancelado. Suas alterações continuam salvas neste aparelho.";
     syncer?.stop();
     stopListening?.();
-    syncer = stopListening = null;
+    syncer = stopListening = docSync = null;
     await remote.signOut().catch(() => undefined);
     clearCache(userKey(session.userId));
     session = null;
@@ -216,12 +248,10 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Busca a versão mais nova dos dados na nuvem (enviando antes o que estiver pendente). Sem conta, só mostra a tela. */
 async function pullLatest(): Promise<string | null> {
-  if (acc.phase !== "signed" || !remote || !session || !syncer) return null;
+  if (acc.phase !== "signed" || !docSync || !syncer) return null;
   try {
-    // não busca enquanto houver alteração sem enviar: a versão da nuvem poderia sobrescrevê-la
     if (!(await syncer.flush())) return "Não consegui enviar suas últimas alterações (sem conexão?). Elas continuam salvas neste aparelho.";
-    const doc = await remote.pull(session.userId);
-    if (doc && doc.at > getChangedAt()) (bindStorage(userKey(session.userId), hydrate(doc.data), doc.at), update({ gen: acc.gen + 1 })); // outro aparelho salvou depois; gen refaz o editor aberto
+    if (await docSync.pull()) syncer.schedule(0);
     return null;
   } catch {
     return "Sem conexão: mostrando o que está salvo neste aparelho.";

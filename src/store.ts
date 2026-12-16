@@ -82,7 +82,7 @@ export function readCache(k: string): { state: State; at: number } | null {
     return null; // dados corrompidos
   }
 }
-export const clearCache = (k: string) => (localStorage.removeItem(k), localStorage.removeItem(k + ":at"));
+export const clearCache = (k: string) => (localStorage.removeItem(k), localStorage.removeItem(k + ":at"), localStorage.removeItem(k + ":base"));
 
 // `key` = onde gravar neste aparelho. Sem contas é a chave antiga; com contas, uma por pessoa; null = ninguém logado (não grava nada).
 let key: string | null = KEY;
