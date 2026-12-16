@@ -569,7 +569,14 @@ span.due { width: auto; }
 
 /* Imagens e cor do texto nas páginas */
 .editor .ProseMirror img { max-width: 100%; height: auto; border-radius: calc(12px * var(--rs, 1)); margin: 8px 0; }
-.editor .ProseMirror img.ProseMirror-selectednode { outline: 3px solid var(--lilacD); }
+.editor .ProseMirror img.ProseMirror-selectednode, .editor .ProseMirror .ProseMirror-selectednode img { outline: 3px solid var(--lilacD); }
+.editor [data-resize-wrapper] { max-width: 100%; }
+.editor [data-resize-wrapper] img { display: block; height: auto !important; }
+.editor [data-resize-handle] { width: 18px; height: 18px; border-radius: 50%; background: var(--lilacD); border: 3px solid var(--card); z-index: 2; opacity: 0; touch-action: none; transition: opacity 0.15s; }
+.editor [data-resize-handle="bottom-right"] { cursor: nwse-resize; }
+.editor [data-resize-handle="bottom-left"] { cursor: nesw-resize; }
+.editor [data-resize-wrapper]:hover [data-resize-handle], .editor .ProseMirror-selectednode [data-resize-handle], .editor [data-resize-state="true"] [data-resize-handle] { opacity: 1; }
+@media (hover: none) { .editor [data-resize-handle] { opacity: 1; } }
 .toolbar .tcolor { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 
 /* Blocos novos do editor */
@@ -620,3 +627,8 @@ span.due { width: auto; }
 .est-proj { display: flex; flex-direction: column; gap: 8px; }
 .est-mini { list-style: none; padding: 0; font-size: 13px; color: var(--mute); display: flex; flex-direction: column; gap: 2px; }
 .est-min { width: 64px; background: var(--bg); border: 0; border-radius: 10px; padding: 2px 6px; font-size: 12px; }
+
+.editor .ProseMirror :is(p, h1, h2, h3, h4, h5, h6)[data-align="center"] { text-align: center; }
+.editor .ProseMirror :is(p, h1, h2, h3, h4, h5, h6)[data-align="right"] { text-align: right; }
+.editor [data-resize-container]:has(img[data-align="center"]) { justify-content: center; }
+.editor [data-resize-container]:has(img[data-align="right"]) { justify-content: flex-end; }

@@ -8,6 +8,7 @@ import { TableKit } from "@tiptap/extension-table";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import Highlight from "@tiptap/extension-highlight";
 import Image from "@tiptap/extension-image";
+import { Extension } from "@tiptap/core";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { Mathematics } from "@tiptap/extension-mathematics";
 import { Markdown } from "@tiptap/markdown";
@@ -29,6 +30,23 @@ const CALLOUT_EMOJIS = ["💡", "⚠️", "📌", "✅", "❓", "🔥"];
 type MenuState = { kind: "slash" | "ref"; query: string; rect: DOMRect | null; command: (i: Item) => void };
 
 const EMOJIS = ["📚", "🧠", "✏️", "🌸", "⭐", "🎧", "🔬", "💡", "📝", "🌙", "🍀", "☕", "📐", "🏭", "🎨", "🧪", "💻", "🌍", "🎵", "🔥", "🦋", "🍓", "🐱", "🚀"];
+
+const ALIGNED = ["paragraph", "heading", "image"];
+const ALIGNS = [[null, "⇤", "Alinhar à esquerda"], ["center", "↔", "Centralizar"], ["right", "⇥", "Alinhar à direita"]] as const;
+/** Alinhamento de texto e imagem; esquerda é o padrão (sem atributo). */
+const Align = Extension.create({
+  name: "align",
+  addGlobalAttributes: () => [{
+    types: ALIGNED,
+    attributes: {
+      align: {
+        default: null,
+        parseHTML: (el) => el.getAttribute("data-align"),
+        renderHTML: (a) => (a.align ? { "data-align": a.align } : {}),
+      },
+    },
+  }],
+});
 
 export default function PageView({ id, nav }: { id: string; nav: Nav }) {
   const page = useStore((s) => s.pages.find((p) => p.id === id));
@@ -109,7 +127,8 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
       Highlight.configure({ multicolor: true }),
       TextStyle,
       Color,
-      Image.configure({ allowBase64: true }),
+      Align,
+      Image.configure({ allowBase64: true, resize: { enabled: true, directions: ["bottom-left", "bottom-right"], minWidth: 60, minHeight: 30, alwaysPreserveAspectRatio: true } }),
       Mathematics.configure({
         katexOptions: { throwOnError: false },
         inlineOptions: { onClick: (node, pos) => setMath({ kind: "inline", pos, latex: node.attrs.latex }) },
@@ -315,6 +334,10 @@ function PageEditor({ page, nav }: { page: Page; nav: Nav }) {
           ))}
           <input type="color" className="tcolor" aria-label="Outra cor do texto" title="Outra cor do texto" value={editor.getAttributes("textStyle").color ?? "#888888"} onChange={(e) => editor.chain().focus().setColor(e.target.value).run()} />
           {tb("A✕", false, () => editor.chain().focus().unsetColor().run(), "Voltar à cor padrão do texto")}
+          <i className="sep" />
+          {ALIGNS.map(([v, icon, label]) => (
+            <span key={label} style={{ display: "contents" }}>{tb(icon, ALIGNED.some((t) => editor.isActive(t, { align: v })), () => ALIGNED.reduce((c, t) => c.updateAttributes(t, { align: v }), editor.chain().focus()).run(), label)}</span>
+          ))}
           <i className="sep" />
           {tb("H1", editor.isActive("heading", { level: 1 }), () => editor.chain().focus().toggleHeading({ level: 1 }).run())}
           {tb("H2", editor.isActive("heading", { level: 2 }), () => editor.chain().focus().toggleHeading({ level: 2 }).run())}
